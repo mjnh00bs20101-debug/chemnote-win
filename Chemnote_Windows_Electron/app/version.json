@@ -1,11 +1,10 @@
 {
-  "version": "15.19.0",
-  "versionCode": 42,
+  "version": "15.19.1",
+  "versionCode": 43,
   "releasedAt": "2026-12-07",
-  "title": "v15.19.0 — Siêu Cập Nhật 10 Tiện Ích Pro: Kính Lúp Viết Chữ, Bút Laser, Menu Chuột Phải, Ghost Ring, PNG 3× & PDF A4",
+  "title": "v15.19.1 — Sửa Chuẩn Ghép Chung Cạnh Dị Vòng (O, N, NH, S) & Bộ 10 Tiện Ích Pro",
   "highlights": [
-    "Menu chuột phải thông minh trực tiếp trên nguyên tử/liên kết (đổi bậc 1/2/3, lập thể, nhóm chức, ghép vòng) & Bóng mờ xem trước khi ghép vòng (Ghost Ring Preview)",
-    "Kính Lúp Viết Chữ Nhỏ (Zoom Box tự trượt ngang chuẩn GoodNotes), Bút Laser trình chiếu tự tan sau 2s, Chế độ Tập Trung (Zen Mode · Alt+Z) & Xuất PDF nguyên quyển vở A4",
-    "Copy ảnh công thức PNG nền trong suốt 3× (Ctrl+Shift+C), Nắn đẹp công thức 120° (Ctrl+Shift+K), Tự động gõ chỉ số hóa học (Auto-Subscript), Dán nhãn CTPT·M·k & 3 Mẫu khung Hóa 1-chạm"
+    "Sửa triệt để lỗi mất dị tố (O, N, NH, S) khi ghép chung cạnh hoặc gắn đỉnh các dị vòng (Furan, Pyrrol, Thiophen, Imidazol, Pyrazol, Oxazol, Thiazol, Epoxit, Pyrimidin, Pyrazin, Morpholin...): tự xoay đỉnh dị tố ra ngoài cạnh chung và căn đúng liên kết đôi vòng thơm",
+    "Trọn bộ 10 tiện ích Pro: Kính lúp Zoom Box, Bút Laser, Menu chuột phải, Ghost Ring Preview, Copy PNG trong suốt 3×, Nắn đẹp 120°, Auto-Subscript, Dán nhãn CTPT·M·k, Zen Mode & Xuất PDF A4"
   ]
 }

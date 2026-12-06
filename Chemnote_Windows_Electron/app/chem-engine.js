@@ -943,10 +943,42 @@ function stampRingAt(cx, cy, type) {
             while (step > Math.PI) step -= 2 * Math.PI;
             const dTheta = (step >= 0 ? 1 : -1) * (2 * Math.PI / n);
 
+            // Choose optimal cyclic rotation (rot) so ALL heteroatoms (O, N, NH, S...) land on NEW vertices (k >= 2)
+            // and double bonds align chemically with the shared bridgehead bond (e.g., Benzene+Furan -> Benzofuran,
+            // Benzene+Imidazole -> Benzimidazole, Benzene+Pyrazine -> Quinoxaline, Bond+Epoxide -> Epoxide)!
+            const heteroEntries = Object.entries(cfg.hetero || {}).map(([idxStr, sym]) => [Number(idxStr), sym]);
+            const dblSetRaw = new Set(cfg.dbl || []);
+            let bestRot = 0;
+            let bestRotScore = Infinity;
+            for (let r = 0; r < n; r++) {
+                let score = 0;
+                for (const [hIdx] of heteroEntries) {
+                    const mappedK = (hIdx + r) % n;
+                    if (mappedK === 0 || mappedK === 1) score += 1000;
+                }
+                // Check if template bond landing on shared edge k=0 matches hitBond.order
+                const sharedTplEdge = (0 - r + n) % n;
+                const sharedWantsDbl = dblSetRaw.has(sharedTplEdge);
+                if (hitBond.order === 2 && !sharedWantsDbl && dblSetRaw.size > 0) score += 20;
+                if (hitBond.order === 1 && sharedWantsDbl && dblSetRaw.size > 0) score += 8;
+                if (score < bestRotScore) {
+                    bestRotScore = score;
+                    bestRot = r;
+                }
+            }
+            const rotatedHetero = {};
+            for (const [hIdx, sym] of heteroEntries) {
+                rotatedHetero[(hIdx + bestRot) % n] = sym;
+            }
+            const rotatedDbl = new Set();
+            for (const dIdx of dblSetRaw) {
+                rotatedDbl.add((dIdx + bestRot) % n);
+            }
+
             const ringVerts = [a1, a2];
             for (let k = 2; k < n; k++) {
                 const ang = ang1 + k * dTheta;
-                const lbl = cfg.hetero[k] || 'C';
+                const lbl = rotatedHetero[k] || 'C';
                 const posX = ringCx + rPoly * Math.cos(ang);
                 const posY = ringCy + rPoly * Math.sin(ang);
                 const existing = findNearestAtom(posX, posY, 16);
@@ -963,8 +995,8 @@ function stampRingAt(cx, cy, type) {
                     (b.a1 === v1.id && b.a2 === v2.id) || (b.a1 === v2.id && b.a2 === v1.id)
                 );
                 if (alreadyBonded) continue;
-                let order = cfg.dbl.includes(k) ? 2 : 1;
-                if ((type === 'benzene' || type === 'pyridine') && hitBond.order === 2) {
+                let order = rotatedDbl.has(k) ? 2 : 1;
+                if ((type === 'benzene' || type === 'pyridine' || type === 'pyrimidine' || type === 'pyrazine' || type === 'pyridazine' || type === 'triazine') && hitBond.order === 2) {
                     order = (k % 2 === 0) ? 2 : 1;
                 }
                 if (order === 2 && (!canAddBondOrder(v1, 2, doc) || !canAddBondOrder(v2, 2, doc))) {
@@ -1001,15 +1033,24 @@ function stampRingAt(cx, cy, type) {
         const ringCy = hitAtom.y + rad * Math.sin(outAngle);
         const startAng = Math.atan2(hitAtom.y - ringCy, hitAtom.x - ringCx);
         const ringVerts = [hitAtom];
+        const vHeteroEntries = Object.entries(cfg.hetero || {}).map(([idxStr, sym]) => [Number(idxStr), sym]);
+        let vRot = 0;
+        for (let r = 0; r < n; r++) {
+            if (!vHeteroEntries.some(([hIdx]) => ((hIdx + r) % n) === 0)) { vRot = r; break; }
+        }
+        const vRotHetero = {};
+        for (const [hIdx, sym] of vHeteroEntries) vRotHetero[(hIdx + vRot) % n] = sym;
+        const vRotDbl = new Set((cfg.dbl || []).map(dIdx => (dIdx + vRot) % n));
+
         for (let i = 1; i < n; i++) {
             const ang = startAng + (i * 2 * Math.PI) / n;
-            const lbl = cfg.hetero[i] || 'C';
+            const lbl = vRotHetero[i] || 'C';
             const a = { id: genId('a'), x: ringCx + rad * Math.cos(ang), y: ringCy + rad * Math.sin(ang), label: lbl, color: penColor };
             doc.atoms.push(a); ringVerts.push(a); newAtoms.push(a);
         }
         for (let i = 0; i < n; i++) {
             const v1 = ringVerts[i], v2 = ringVerts[(i + 1) % n];
-            let order = cfg.dbl.includes(i) ? 2 : 1;
+            let order = vRotDbl.has(i) ? 2 : 1;
             if (order === 2 && (!canAddBondOrder(v1, 2, doc) || !canAddBondOrder(v2, 2, doc))) order = 1;
             const b = { id: genId('b'), a1: v1.id, a2: v2.id, order, color: penColor };
             doc.bonds.push(b); newBonds.push(b);
