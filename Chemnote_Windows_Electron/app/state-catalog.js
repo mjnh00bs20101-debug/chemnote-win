@@ -207,6 +207,15 @@ const HOTKEY_ACTIONS_CATALOG = [
     { id: 'act_read_mode', scope: 'global', category: 'Trang giấy & Trình chiếu', label: 'Bật/Tắt Chế độ Đọc (1–2 trang)', defaultKey: 'm' },
     { id: 'act_help_modal', scope: 'global', category: 'Trang giấy & Trình chiếu', label: 'Mở Hướng dẫn & Phím tắt', defaultKey: '?' },
 
+    // 3B. Tiện Ích Pro, Lewis/VSEPR, Kính Lúp & Chụp Vùng (Tự đổi được trong Cài đặt)
+    { id: 'act_zoom_box', scope: 'global', category: 'Tiện ích Pro & Hóa học 3D', label: '🔍 Bật/Tắt Kính Lúp Viết Chữ Nhỏ (Zoom Box)', defaultKey: 'z' },
+    { id: 'act_lewis_vsepr', scope: 'global', category: 'Tiện ích Pro & Hóa học 3D', label: '⚛️ Mở Công thức Lewis & VSEPR Không Gian 3D', defaultKey: 'u' },
+    { id: 'act_cleanup_struct', scope: 'global', category: 'Tiện ích Pro & Hóa học 3D', label: '✨ Nắn Đẹp Công Thức 120° (hoặc Chạm 2 lần)', defaultKey: 'f' },
+    { id: 'act_formula_tag', scope: 'global', category: 'Tiện ích Pro & Hóa học 3D', label: '🏷️ Dán Nhãn CTPT · M · Độ bất bão hòa (k)', defaultKey: 'y' },
+    { id: 'act_region_capture', scope: 'global', category: 'Tiện ích Pro & Hóa học 3D', label: '📸 Chụp Vùng Màn Hình (Chọn khung PNG 3×)', defaultKey: 'f2' },
+    { id: 'act_chem_assistant', scope: 'global', category: 'Tiện ích Pro & Hóa học 3D', label: '🧪 Mở Trợ Lý Hóa Học 5-in-1', defaultKey: 'f3' },
+    { id: 'act_pro_tools', scope: 'global', category: 'Tiện ích Pro & Hóa học 3D', label: '⚡ Mở Bộ Tiện Ích Pro (Auto-Subscript, Mẫu, PDF)', defaultKey: 'f4' },
+
     // 4. Đổi Nhóm thế nhanh khi trỏ vào Nguyên tử
     { id: 'atom_OH', scope: 'atom', category: 'Khi trỏ vào Nguyên tử', label: 'Gắn nhóm -OH', defaultKey: 'o', atomLabel: 'OH' },
     { id: 'atom_NH2', scope: 'atom', category: 'Khi trỏ vào Nguyên tử', label: 'Gắn nhóm -NH2', defaultKey: 'n', atomLabel: 'NH2' },
@@ -1943,6 +1952,27 @@ function triggerGlobalHotkeyAction(action) {
             return true;
         case 'act_help_modal':
             if (typeof openHelpHotkeysModal === 'function') openHelpHotkeysModal();
+            return true;
+        case 'act_zoom_box':
+            if (typeof toggleZoomBoxFromToolbar === 'function') toggleZoomBoxFromToolbar();
+            return true;
+        case 'act_lewis_vsepr':
+            if (typeof openLewisVseprModal === 'function') openLewisVseprModal();
+            return true;
+        case 'act_cleanup_struct':
+            if (typeof cleanUpChemStructure === 'function') cleanUpChemStructure();
+            return true;
+        case 'act_formula_tag':
+            if (typeof stampMolecularFormulaLabels === 'function') stampMolecularFormulaLabels();
+            return true;
+        case 'act_region_capture':
+            if (typeof startRegionCaptureMode === 'function') startRegionCaptureMode();
+            return true;
+        case 'act_chem_assistant':
+            if (typeof openChemAssistantModal === 'function') openChemAssistantModal('balance');
+            return true;
+        case 'act_pro_tools':
+            if (typeof openChemProToolsModal === 'function') openChemProToolsModal();
             return true;
         default:
             return false;
