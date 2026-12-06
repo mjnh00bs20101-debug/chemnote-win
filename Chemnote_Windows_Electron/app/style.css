@@ -767,6 +767,64 @@ body.pc-desktop-hub .floating-chem-pill .cpill-tool-btn {
 body.pc-desktop-hub .floating-chem-pill .cpill-tool-btn svg {
     width: 23px; height: 23px;
 }
+
+/* ==================== CHEMNOTE PRO POWER SUITE (v15.19.0) ==================== */
+body.chemnote-zen-mode #gnTopTabBar,
+body.chemnote-zen-mode #gnNavyToolbar,
+body.chemnote-zen-mode #penSubtoolbarRow,
+body.chemnote-zen-mode .exam-drawer-handle,
+body.chemnote-zen-mode .page-quick-nav {
+    display: none !important;
+}
+#cnZenExitPill {
+    position: fixed; top: 10px; right: 12px; z-index: 950;
+    padding: 6px 14px; border-radius: 999px;
+    background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(56, 189, 248, 0.55);
+    color: #e0f2fe; font-size: 12px; font-weight: 800; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); backdrop-filter: blur(8px);
+}
+#cnZenExitPill:hover { background: rgba(14, 165, 233, 0.9); color: #020617; }
+
+#cnContextMenu {
+    position: fixed; z-index: 980; min-width: 215px; max-width: 280px;
+    background: rgba(11, 18, 34, 0.96); border: 1px solid rgba(56, 189, 248, 0.42);
+    border-radius: 14px; padding: 6px; box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(12px); color: #f8fafc; font-size: 12px;
+}
+.cn-ctx-title {
+    font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em;
+    color: #38bdf8; padding: 4px 8px 5px; border-bottom: 1px solid rgba(255,255,255,0.08); margin-bottom: 4px;
+}
+.cn-ctx-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 3px 4px 6px;
+}
+.cn-ctx-chip {
+    padding: 5px 4px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(30, 41, 59, 0.85); color: #e2e8f0; font-size: 11px; font-weight: 800;
+    cursor: pointer; text-align: center; transition: 0.12s;
+}
+.cn-ctx-chip:hover { background: #0284c7; border-color: #38bdf8; color: #ffffff; }
+.cn-ctx-item {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 6px 9px; border-radius: 9px; border: none; background: transparent;
+    color: #e2e8f0; font-size: 12px; font-weight: 700; cursor: pointer; text-align: left;
+}
+.cn-ctx-item:hover { background: rgba(56, 189, 248, 0.18); color: #ffffff; }
+.cn-ctx-item.danger { color: #fda4af; }
+.cn-ctx-item.danger:hover { background: rgba(244, 63, 94, 0.22); color: #ffffff; }
+
+#cnZoomBoxDock {
+    position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%);
+    z-index: 420; width: min(94vw, 760px);
+    background: rgba(11, 18, 34, 0.96); border: 1.5px solid rgba(56, 189, 248, 0.55);
+    border-radius: 18px; padding: 8px 10px 10px; box-shadow: 0 20px 55px rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(10px);
+}
+#cnZoomBoxCanvas {
+    width: 100%; height: 185px; border-radius: 12px; display: block;
+    background: #ffffff; cursor: crosshair; touch-action: none;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+}
 body.pc-desktop-hub[data-theme="pearl_light"] .pc-hub-pen-dock .gn-undo-cluster,
 body.pc-desktop-hub[data-theme="sakura_cute"] .pc-hub-pen-dock .gn-undo-cluster,
 body.pc-desktop-hub[data-theme="mint_cream"] .pc-hub-pen-dock .gn-undo-cluster,

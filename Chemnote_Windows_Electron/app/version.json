@@ -1,11 +1,11 @@
 {
-  "version": "15.18.0",
-  "versionCode": 41,
+  "version": "15.19.0",
+  "versionCode": 42,
   "releasedAt": "2026-12-07",
-  "title": "v15.18.0 — Bút Bi Làm Bút Chính, Phóng To Thanh Tools PC, Lõi Viết Mượt & Tự Ghép Vòng",
+  "title": "v15.19.0 — Siêu Cập Nhật 10 Tiện Ích Pro: Kính Lúp Viết Chữ, Bút Laser, Menu Chuột Phải, Ghost Ring, PNG 3× & PDF A4",
   "highlights": [
-    "Đặt Bút bi (Ballpoint) làm bút chính mặc định (ổn định, đều nét, dễ viết chữ & phương trình hóa học nhất)",
-    "Phóng to toàn bộ thanh công cụ trên bản PC / Windows (thanh công cụ 60px, icon & nút bấm to rõ hơn ~30%, cực dễ bấm chuột)",
-    "Lõi viết tay siêu mượt chuẩn GoodNotes (chống rung tay + đường cong mềm mại giữ góc nhọn chữ) & Tự động ghép vòng chung cạnh khi chạm bên cạnh vòng sẵn có"
+    "Menu chuột phải thông minh trực tiếp trên nguyên tử/liên kết (đổi bậc 1/2/3, lập thể, nhóm chức, ghép vòng) & Bóng mờ xem trước khi ghép vòng (Ghost Ring Preview)",
+    "Kính Lúp Viết Chữ Nhỏ (Zoom Box tự trượt ngang chuẩn GoodNotes), Bút Laser trình chiếu tự tan sau 2s, Chế độ Tập Trung (Zen Mode · Alt+Z) & Xuất PDF nguyên quyển vở A4",
+    "Copy ảnh công thức PNG nền trong suốt 3× (Ctrl+Shift+C), Nắn đẹp công thức 120° (Ctrl+Shift+K), Tự động gõ chỉ số hóa học (Auto-Subscript), Dán nhãn CTPT·M·k & 3 Mẫu khung Hóa 1-chạm"
   ]
 }

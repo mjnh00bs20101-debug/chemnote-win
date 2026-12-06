@@ -1495,3 +1495,1100 @@
         switchDecorModalTab
     });
 })();
+
+
+/* ============================================================================
+ * CHEMNOTE PRO POWER SUITE (v15.19.0) — ALL 10 CONVENIENCE FEATURES
+ * 1. Smart Right-Click Context Menu on Atoms / Bonds / Canvas
+ * 2. Ghost Ring Preview (ChemDraw-style hover snap & fusion indicator)
+ * 3. 1-Click 3x Transparent PNG Clipboard Copy (Ctrl+Shift+C)
+ * 4. Clean Up Structure (ChemDraw-style bond length & 120° angle normalizer)
+ * 5. Zen Fullscreen Mode (Alt+Z) + Multi-Page A4 PDF Notebook Export
+ * 6. GoodNotes-Style Magnified Zoom Box (with auto-advance!)
+ * 7. Smart Auto-Subscript Chemistry Text Formatter
+ * 8. Auto-Stamp Molecular Formula + Molar Mass (M) + Degree of Unsaturation (k)
+ * 9. Presentation Laser Pointer (auto-fading glowing trail)
+ * 10. 1-Click Chemistry Templates (Reaction Chain, Ion ID Table, Mechanism Box)
+ * ============================================================================ */
+(function initChemNoteProPowerSuite() {
+    'use strict';
+
+    const ATOM_WEIGHTS = {
+        H: 1.008, C: 12.011, N: 14.007, O: 15.999, F: 18.998, P: 30.974,
+        S: 32.06, Cl: 35.45, Br: 79.904, I: 126.904, Na: 22.99, K: 39.098,
+        Mg: 24.305, Ca: 40.078, Al: 26.982, Fe: 55.845, Cu: 63.546, Zn: 65.38,
+        Si: 28.085, B: 10.81, Li: 6.94, Ag: 107.868, Ba: 137.327
+    };
+    const DEFAULT_VALENCE = { C: 4, N: 3, O: 2, S: 2, P: 3, F: 1, Cl: 1, Br: 1, I: 1, B: 3, Si: 4, H: 1 };
+    const SUB_MAP = { '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉' };
+    const SUP_MAP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '+': '⁺', '-': '⁻' };
+
+    function toSub(str) {
+        return String(str).replace(/[0-9]/g, ch => SUB_MAP[ch] || ch);
+    }
+    function toSup(str) {
+        return String(str).replace(/[0-9+-]/g, ch => SUP_MAP[ch] || ch);
+    }
+
+    function notify(msg) {
+        if (typeof showGestureToast === 'function') showGestureToast(msg);
+    }
+
+    function getCanvasLocalWorld(clientX, clientY) {
+        if (typeof screenToWorld !== 'function') return null;
+        const w = screenToWorld(clientX, clientY);
+        const nb = typeof getActiveNotebook === 'function' ? getActiveNotebook() : null;
+        const actIdx = nb ? (nb.activePageIndex || 0) : 0;
+        const box = typeof getPageLayoutBox === 'function'
+            ? getPageLayoutBox(actIdx)
+            : { x: 0, y: (typeof getPageYOffset === 'function' ? getPageYOffset(actIdx) : 0) };
+        return { x: w.x - (box.x || 0), y: w.y - (box.y || 0) };
+    }
+
+    function addTextItemToPage(x, y, text, opts = {}) {
+        const doc = typeof getDocState === 'function' ? getDocState() : null;
+        if (!doc) return;
+        if (!Array.isArray(doc.textBoxes)) doc.textBoxes = [];
+        const id = typeof genId === 'function' ? genId('txt') : ('txt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
+        doc.textBoxes.push({
+            id,
+            x,
+            y,
+            text: String(text || ''),
+            color: opts.color || (typeof penColor !== 'undefined' ? penColor : '#0f172a'),
+            fontSize: opts.fontSize || 15,
+            bold: !!opts.bold,
+            italic: !!opts.italic
+        });
+    }
+
+    // -------------------------------------------------------------------------
+    // FEATURE 7: SMART AUTO-SUBSCRIPT CHEMISTRY FORMATTER
+    // -------------------------------------------------------------------------
+    function formatChemFormulaText(raw) {
+        if (!raw) return '';
+        let s = String(raw);
+        s = s.replace(/<=>|<->/g, ' ⇌ ').replace(/->/g, ' → ').replace(/<-/g, ' ← ');
+        // Explicit caret superscripts: Cr2O7^2- , Fe^3+ , SO4^2-
+        s = s.replace(/\^([0-9]*[+-])/g, (_, chg) => toSup(chg));
+        // Inline ion charges at end of token: Fe3+, Cu2+, OH-, Cl-, NH4+
+        s = s.replace(/([A-Za-z\)])([2-9]?[+-])(?=\s|$|[,;.)])/g, (_, prev, chg) => prev + toSup(chg));
+        // Subscripts right after element symbols or closing parenthesis: H2SO4, Ca(OH)2, Fe2(SO4)3
+        s = s.replace(/([A-Za-z\)])([0-9]+)/g, (_, prev, num) => prev + toSub(num));
+        return s.replace(/\s{2,}/g, ' ').trim();
+    }
+
+    // -------------------------------------------------------------------------
+    // FEATURE 2: GHOST RING PREVIEW (HOVER SNAP & AUTO-FUSION INDICATOR)
+    // -------------------------------------------------------------------------
+    let ghostHoverPos = null;
+
+    function computeGhostRingPreview(cx, cy, type) {
+        const doc = typeof getDocState === 'function' ? getDocState() : null;
+        if (!doc || typeof getRingConfig !== 'function') return null;
+        if (typeof POLYCYCLIC_RING_TYPES !== 'undefined' && POLYCYCLIC_RING_TYPES.has(type)) return null;
+        const R = (typeof BOND_LENGTH === 'number' && BOND_LENGTH > 0) ? BOND_LENGTH : 44;
+        const cfg = getRingConfig(type);
+        const n = cfg.n || 6;
+        const rad = R / (2 * Math.sin(Math.PI / n));
+
+        const hitAtom = typeof findNearestAtom === 'function' ? findNearestAtom(cx, cy, 18) : null;
+        let hitBond = (!hitAtom && typeof findNearestBond === 'function') ? findNearestBond(cx, cy, 18) : null;
+        let forcedDir = null;
+
+        if (!hitAtom && !hitBond && Array.isArray(doc.bonds) && doc.bonds.length > 0) {
+            let best = null;
+            const maxTap = Math.max(rad * 1.12, 46);
+            for (let bi = 0; bi < doc.bonds.length; bi++) {
+                const b = doc.bonds[bi];
+                const a1 = doc.atoms.find(a => a.id === b.a1);
+                const a2 = doc.atoms.find(a => a.id === b.a2);
+                if (!a1 || !a2) continue;
+                const dx = a2.x - a1.x, dy = a2.y - a1.y;
+                const bLen = Math.hypot(dx, dy);
+                if (bLen < R * 0.55 || bLen > R * 1.65) continue;
+                const mx = (a1.x + a2.x) * 0.5, my = (a1.y + a2.y) * 0.5;
+                const apothem = bLen / (2 * Math.tan(Math.PI / n));
+                const rPoly = bLen / (2 * Math.sin(Math.PI / n));
+                const nx = -dy / bLen, ny = dx / bLen;
+                const adj = doc.bonds
+                    .filter(ob => ob.id !== b.id && (ob.a1 === a1.id || ob.a2 === a1.id || ob.a1 === a2.id || ob.a2 === a2.id))
+                    .map(ob => doc.atoms.find(a => a.id === ((ob.a1 === a1.id || ob.a1 === a2.id) ? ob.a2 : ob.a1)))
+                    .filter(Boolean);
+                for (const side of [1, -1]) {
+                    const snx = nx * side, sny = ny * side;
+                    const candCx = mx + snx * apothem, candCy = my + sny * apothem;
+                    const td = Math.hypot(cx - candCx, cy - candCy);
+                    if (td > maxTap) continue;
+                    const blocked = doc.atoms.some(a => a.id !== a1.id && a.id !== a2.id && Math.hypot(a.x - candCx, a.y - candCy) < rPoly * 0.62);
+                    if (blocked) continue;
+                    let pen = 0;
+                    if (adj.length) {
+                        const ax = adj.reduce((s, a) => s + a.x, 0) / adj.length;
+                        const ay = adj.reduce((s, a) => s + a.y, 0) / adj.length;
+                        if ((ax - mx) * snx + (ay - my) * sny > 6) pen = 1000;
+                    }
+                    const sc = td + pen;
+                    if (!best || sc < best.sc) best = { bond: b, nx: snx, ny: sny, sc };
+                }
+            }
+            if (best && best.sc < maxTap) {
+                hitBond = best.bond;
+                forcedDir = { nx: best.nx, ny: best.ny };
+            }
+        }
+
+        if (hitBond) {
+            const a1 = doc.atoms.find(a => a.id === hitBond.a1);
+            const a2 = doc.atoms.find(a => a.id === hitBond.a2);
+            if (a1 && a2) {
+                const mx = (a1.x + a2.x) * 0.5, my = (a1.y + a2.y) * 0.5;
+                const dx = a2.x - a1.x, dy = a2.y - a1.y;
+                const edgeLen = Math.hypot(dx, dy) || R;
+                const apothem = edgeLen / (2 * Math.tan(Math.PI / n));
+                const rPoly = edgeLen / (2 * Math.sin(Math.PI / n));
+                let nx = forcedDir ? forcedDir.nx : (-dy / edgeLen);
+                let ny = forcedDir ? forcedDir.ny : (dx / edgeLen);
+                if (!forcedDir) {
+                    const adj = doc.bonds
+                        .filter(b => b.id !== hitBond.id && (b.a1 === a1.id || b.a2 === a1.id || b.a1 === a2.id || b.a2 === a2.id))
+                        .map(b => doc.atoms.find(a => a.id === ((b.a1 === a1.id || b.a1 === a2.id) ? b.a2 : b.a1)))
+                        .filter(Boolean);
+                    if (adj.length) {
+                        const ax = adj.reduce((s, a) => s + a.x, 0) / adj.length;
+                        const ay = adj.reduce((s, a) => s + a.y, 0) / adj.length;
+                        if ((ax - mx) * nx + (ay - my) * ny > 0) { nx = -nx; ny = -ny; }
+                    } else if ((cx - mx) * nx + (cy - my) * ny < 0) { nx = -nx; ny = -ny; }
+                }
+                const rCx = mx + nx * apothem, rCy = my + ny * apothem;
+                const ang1 = Math.atan2(a1.y - rCy, a1.x - rCx);
+                const ang2 = Math.atan2(a2.y - rCy, a2.x - rCx);
+                let step = ang2 - ang1;
+                while (step <= -Math.PI) step += 2 * Math.PI;
+                while (step > Math.PI) step -= 2 * Math.PI;
+                const dT = (step >= 0 ? 1 : -1) * (2 * Math.PI / n);
+                const verts = [{ x: a1.x, y: a1.y }, { x: a2.x, y: a2.y }];
+                for (let k = 2; k < n; k++) {
+                    const ang = ang1 + k * dT;
+                    verts.push({ x: rCx + rPoly * Math.cos(ang), y: rCy + rPoly * Math.sin(ang) });
+                }
+                return { verts, cx: rCx, cy: rCy, fused: true, label: '⬡ Ghép chung cạnh' };
+            }
+        }
+
+        const verts = [];
+        for (let i = 0; i < n; i++) {
+            const ang = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+            verts.push({ x: cx + rad * Math.cos(ang), y: cy + rad * Math.sin(ang) });
+        }
+        return { verts, cx, cy, fused: false, label: '' };
+    }
+
+    // -------------------------------------------------------------------------
+    // FEATURE 9: PRESENTATION LASER POINTER (AUTO-FADING GLOWING TRAIL)
+    // -------------------------------------------------------------------------
+    let laserActive = false;
+    let laserDrawing = false;
+    const laserPoints = [];
+    let laserRafId = 0;
+
+    function toggleLaserPointerMode(force) {
+        laserActive = typeof force === 'boolean' ? force : !laserActive;
+        laserDrawing = false;
+        const cv = document.getElementById('chemCanvas');
+        if (cv) cv.style.cursor = laserActive ? 'crosshair' : '';
+        notify(laserActive ? '🔴 Đã bật Bút Laser trình chiếu (mực tự tan sau 2s · Esc để tắt)' : 'Đã tắt Bút Laser');
+        if (typeof renderAll === 'function') renderAll();
+    }
+
+    function pumpLaserAnimation() {
+        const now = performance.now();
+        while (laserPoints.length && (now - laserPoints[0].t) > 1800) {
+            laserPoints.shift();
+        }
+        if (typeof renderAll === 'function') renderAll();
+        if (laserPoints.length > 0) {
+            laserRafId = requestAnimationFrame(pumpLaserAnimation);
+        } else {
+            laserRafId = 0;
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // FEATURE 6: GOODNOTES-STYLE MAGNIFIED ZOOM BOX
+    // -------------------------------------------------------------------------
+    const zoomBoxState = {
+        open: false,
+        wx: 90,
+        wy: 140,
+        ww: 270,
+        wh: 82,
+        drawing: false,
+        stroke: null
+    };
+
+    function redrawZoomBoxCanvas() {
+        if (!zoomBoxState.open) return;
+        const zc = document.getElementById('cnZoomBoxCanvas');
+        if (!zc) return;
+        const rect = zc.getBoundingClientRect();
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const w = Math.max(300, Math.round(rect.width));
+        const h = Math.max(150, Math.round(rect.height));
+        if (zc.width !== Math.round(w * dpr) || zc.height !== Math.round(h * dpr)) {
+            zc.width = Math.round(w * dpr);
+            zc.height = Math.round(h * dpr);
+        }
+        const zctx = zc.getContext('2d');
+        zctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        zctx.fillStyle = '#ffffff';
+        zctx.fillRect(0, 0, w, h);
+
+        // Soft notebook guide lines + right auto-advance blue zone
+        zctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+        zctx.lineWidth = 1;
+        for (let gy = 36; gy < h; gy += 36) {
+            zctx.beginPath(); zctx.moveTo(0, gy); zctx.lineTo(w, gy); zctx.stroke();
+        }
+        zctx.fillStyle = 'rgba(14, 165, 233, 0.10)';
+        zctx.fillRect(w * 0.80, 0, w * 0.20, h);
+        zctx.strokeStyle = 'rgba(14, 165, 233, 0.45)';
+        zctx.setLineDash([5, 4]);
+        zctx.beginPath(); zctx.moveTo(w * 0.80, 0); zctx.lineTo(w * 0.80, h); zctx.stroke();
+        zctx.setLineDash([]);
+
+        const scaleX = w / zoomBoxState.ww;
+        const scaleY = h / zoomBoxState.wh;
+        const scale = Math.min(scaleX, scaleY);
+        const doc = typeof getDocState === 'function' ? getDocState() : null;
+        if (doc && typeof drawSmoothInkStroke === 'function') {
+            zctx.save();
+            zctx.scale(scale, scale);
+            zctx.translate(-zoomBoxState.wx, -zoomBoxState.wy);
+            (doc.inkStrokes || []).forEach(st => {
+                drawSmoothInkStroke(zctx, st, false);
+            });
+            if (zoomBoxState.stroke) {
+                drawSmoothInkStroke(zctx, zoomBoxState.stroke, false);
+            }
+            zctx.restore();
+        }
+    }
+
+    function openZoomBox() {
+        zoomBoxState.open = true;
+        let dock = document.getElementById('cnZoomBoxDock');
+        if (!dock) {
+            dock = document.createElement('div');
+            dock.id = 'cnZoomBoxDock';
+            dock.innerHTML = `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+                    <div style="font-size:12px;font-weight:900;color:#38bdf8;">🔍 Kính Lúp Viết Chữ Nhỏ (GoodNotes Zoom Box · Tự trượt sang phải)</div>
+                    <div style="display:flex;align-items:center;gap:5px;">
+                        <button type="button" id="cnZbLeft" class="cn-ctx-chip" style="padding:4px 9px;">◀ Lùi</button>
+                        <button type="button" id="cnZbRight" class="cn-ctx-chip" style="padding:4px 9px;">Tiến ▶</button>
+                        <button type="button" id="cnZbNewLine" class="cn-ctx-chip" style="padding:4px 9px;background:#0284c7;color:#fff;">↵ Xuống dòng</button>
+                        <button type="button" id="cnZbClose" class="cn-ctx-chip" style="padding:4px 9px;background:rgba(244,63,94,0.28);color:#fda4af;">✕ Đóng</button>
+                    </div>
+                </div>
+                <canvas id="cnZoomBoxCanvas"></canvas>
+            `;
+            document.body.appendChild(dock);
+
+            const moveBox = (dx, dy) => {
+                const maxW = (typeof A4_WIDTH === 'number' ? A4_WIDTH : 794) - zoomBoxState.ww - 20;
+                const maxH = (typeof A4_HEIGHT === 'number' ? A4_HEIGHT : 1123) - zoomBoxState.wh - 20;
+                zoomBoxState.wx = Math.max(20, Math.min(maxW, zoomBoxState.wx + dx));
+                zoomBoxState.wy = Math.max(20, Math.min(maxH, zoomBoxState.wy + dy));
+                redrawZoomBoxCanvas();
+                if (typeof renderAll === 'function') renderAll();
+            };
+            document.getElementById('cnZbLeft').onclick = () => moveBox(-140, 0);
+            document.getElementById('cnZbRight').onclick = () => moveBox(140, 0);
+            document.getElementById('cnZbNewLine').onclick = () => {
+                zoomBoxState.wx = 60;
+                moveBox(0, 56);
+            };
+            document.getElementById('cnZbClose').onclick = closeZoomBox;
+
+            const zc = document.getElementById('cnZoomBoxCanvas');
+            const toPagePt = (ev) => {
+                const rect = zc.getBoundingClientRect();
+                const scale = Math.min(rect.width / zoomBoxState.ww, rect.height / zoomBoxState.wh);
+                return {
+                    x: zoomBoxState.wx + (ev.clientX - rect.left) / scale,
+                    y: zoomBoxState.wy + (ev.clientY - rect.top) / scale,
+                    p: (typeof ev.pressure === 'number' && ev.pressure > 0 && ev.pressure < 1) ? ev.pressure : 0.45,
+                    t: performance.now()
+                };
+            };
+            zc.addEventListener('pointerdown', (ev) => {
+                ev.preventDefault();
+                zc.setPointerCapture(ev.pointerId);
+                zoomBoxState.drawing = true;
+                const pt = toPagePt(ev);
+                zoomBoxState.stroke = {
+                    id: typeof genId === 'function' ? genId('ink') : ('ink_' + Date.now()),
+                    mode: 'ballpoint',
+                    penStyle: 'ballpoint',
+                    color: typeof penColor !== 'undefined' ? penColor : '#0f172a',
+                    width: typeof strokeWidth === 'number' ? strokeWidth : 2.4,
+                    opacity: 1,
+                    points: [{ x: pt.x, y: pt.y, p: pt.p, t: 0 }],
+                    _startTs: pt.t
+                };
+                redrawZoomBoxCanvas();
+            });
+            zc.addEventListener('pointermove', (ev) => {
+                if (!zoomBoxState.drawing || !zoomBoxState.stroke) return;
+                const pt = toPagePt(ev);
+                const pts = zoomBoxState.stroke.points;
+                const prev = pts[pts.length - 1];
+                const fx = prev.x + (pt.x - prev.x) * 0.42;
+                const fy = prev.y + (pt.y - prev.y) * 0.42;
+                if (Math.hypot(fx - prev.x, fy - prev.y) >= 1.2) {
+                    pts.push({ x: fx, y: fy, p: pt.p, t: Math.max(0.5, pt.t - zoomBoxState.stroke._startTs) });
+                    redrawZoomBoxCanvas();
+                }
+            });
+            const finishZoomStroke = () => {
+                if (!zoomBoxState.drawing || !zoomBoxState.stroke) return;
+                zoomBoxState.drawing = false;
+                const st = zoomBoxState.stroke;
+                zoomBoxState.stroke = null;
+                delete st._startTs;
+                const doc = typeof getDocState === 'function' ? getDocState() : null;
+                if (doc && st.points.length >= 1) {
+                    if (typeof saveHistorySnapshot === 'function') saveHistorySnapshot();
+                    if (!Array.isArray(doc.inkStrokes)) doc.inkStrokes = [];
+                    doc.inkStrokes.push(st);
+                    if (typeof persistLibrary === 'function') persistLibrary();
+                    if (typeof renderAll === 'function') renderAll();
+                    // Auto-advance Zoom Box right when stroke finishes inside the right 20% blue zone!
+                    const lastX = st.points[st.points.length - 1].x;
+                    if (lastX >= zoomBoxState.wx + zoomBoxState.ww * 0.78) {
+                        const maxW = (typeof A4_WIDTH === 'number' ? A4_WIDTH : 794) - zoomBoxState.ww - 20;
+                        if (zoomBoxState.wx + 165 > maxW) {
+                            zoomBoxState.wx = 60;
+                            zoomBoxState.wy = Math.min((typeof A4_HEIGHT === 'number' ? A4_HEIGHT : 1123) - 110, zoomBoxState.wy + 56);
+                        } else {
+                            zoomBoxState.wx += 165;
+                        }
+                        if (typeof renderAll === 'function') renderAll();
+                    }
+                }
+                redrawZoomBoxCanvas();
+            };
+            zc.addEventListener('pointerup', finishZoomStroke);
+            zc.addEventListener('pointercancel', finishZoomStroke);
+        }
+        dock.classList.remove('hidden');
+        redrawZoomBoxCanvas();
+        if (typeof renderAll === 'function') renderAll();
+        notify('🔍 Đã bật Kính lúp viết chữ nhỏ! Viết vào vùng xanh bên phải khung sẽ tự trượt ngang.');
+    }
+
+    function closeZoomBox() {
+        zoomBoxState.open = false;
+        const dock = document.getElementById('cnZoomBoxDock');
+        if (dock) dock.classList.add('hidden');
+        if (typeof renderAll === 'function') renderAll();
+    }
+
+    // -------------------------------------------------------------------------
+    // FEATURE 3: 1-CLICK 3x TRANSPARENT PNG CLIPBOARD COPY
+    // -------------------------------------------------------------------------
+    async function copyTransparentChemistryPNG() {
+        const doc = typeof getDocState === 'function' ? getDocState() : null;
+        if (!doc) return;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        const expand = (x, y, pad = 18) => {
+            if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+            if (x - pad < minX) minX = x - pad;
+            if (y - pad < minY) minY = y - pad;
+            if (x + pad > maxX) maxX = x + pad;
+            if (y + pad > maxY) maxY = y + pad;
+        };
+        (doc.atoms || []).forEach(a => expand(a.x, a.y, 26));
+        (doc.inkStrokes || []).forEach(s => (s.points || []).forEach(p => expand(p.x, p.y, (s.width || 3) + 10)));
+        (doc.rxnArrows || []).forEach(r => { expand(r.x1, r.y1, 24); expand(r.x2, r.y2, 24); });
+        (doc.mechArrows || []).forEach(m => { expand(m.x1, m.y1, 24); expand(m.x2, m.y2, 24); });
+        (doc.textBoxes || []).forEach(tb => { expand(tb.x, tb.y, 22); expand(tb.x + Math.max(80, (tb.text || '').length * 9), tb.y + 24, 16); });
+
+        if (!Number.isFinite(minX) || maxX <= minX || maxY <= minY) {
+            notify('Trang hiện tại chưa có công thức hay nét vẽ nào để copy!');
+            return;
+        }
+        const w = Math.min(2000, Math.ceil(maxX - minX));
+        const h = Math.min(2000, Math.ceil(maxY - minY));
+        const scale = 3;
+        const off = document.createElement('canvas');
+        off.width = Math.round(w * scale);
+        off.height = Math.round(h * scale);
+        const octx = off.getContext('2d');
+        octx.scale(scale, scale);
+        octx.translate(-minX, -minY);
+
+        // Draw vector chemistry + ink strokes with transparent background!
+        if (typeof drawPageContent === 'function') {
+            drawPageContent(octx, doc, false);
+        } else {
+            (doc.inkStrokes || []).forEach(st => { if (typeof drawSmoothInkStroke === 'function') drawSmoothInkStroke(octx, st, false); });
+            if (typeof drawChemDocument === 'function') drawChemDocument(octx, doc);
+        }
+
+        off.toBlob(async (blob) => {
+            if (!blob) { notify('Không thể tạo ảnh PNG!'); return; }
+            try {
+                if (navigator.clipboard && typeof ClipboardItem !== 'undefined') {
+                    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+                    notify('📋 Đã copy ảnh PNG nền trong suốt (nét 3×)! Bấm Ctrl+V để dán vào Word / Slide / Zalo.');
+                    return;
+                }
+            } catch (_) {}
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ChemNote_Formula_${Date.now()}.png`;
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 1500);
+            notify('💾 Đã tải ảnh PNG nền trong suốt (nét 3×) về máy!');
+        }, 'image/png');
+    }
+
+    // -------------------------------------------------------------------------
+    // FEATURE 4: CLEAN UP STRUCTURE (CHEMDRAW-STYLE 120° / BOND LENGTH NORMALIZER)
+    // -------------------------------------------------------------------------
+    function cleanUpChemStructure() {
+        const doc = typeof getDocState === 'function' ? getDocState() : null;
+        if (!doc || !Array.isArray(doc.atoms) || doc.atoms.length < 2 || !Array.isArray(doc.bonds) || !doc.bonds.length) {
+            notify('Chưa có cấu trúc hóa học nào trên trang để nắn đẹp!');
+            return;
+        }
+        if (typeof saveHistorySnapshot === 'function') saveHistorySnapshot();
+        const L = (typeof BOND_LENGTH === 'number' && BOND_LENGTH > 0) ? BOND_LENGTH : 44;
+        const atomMap = new Map(doc.atoms.map(a => [a.id, a]));
+        const adj = new Map();
+        doc.atoms.forEach(a => adj.set(a.id, []));
+        doc.bonds.forEach(b => {
+            if (adj.has(b.a1) && adj.has(b.a2)) {
+                adj.get(b.a1).push(b.a2);
+                adj.get(b.a2).push(b.a1);
+            }
+        });
+
+        // BFS from each connected component: snap non-cycle branch angles to nearest 30° & exact BOND_LENGTH
+        const visited = new Set();
+        const stepAng = Math.PI / 6; // 30° (ChemDraw grid)
+        for (const startAtom of doc.atoms) {
+            if (visited.has(startAtom.id)) continue;
+            const queue = [startAtom.id];
+            visited.add(startAtom.id);
+            while (queue.length) {
+                const curId = queue.shift();
+                const cur = atomMap.get(curId);
+                const neighbors = adj.get(curId) || [];
+                for (const nxtId of neighbors) {
+                    if (visited.has(nxtId)) continue;
+                    visited.add(nxtId);
+                    const nxt = atomMap.get(nxtId);
+                    const rawAng = Math.atan2(nxt.y - cur.y, nxt.x - cur.x);
+                    const snappedAng = Math.round(rawAng / stepAng) * stepAng;
+                    nxt.x = Number((cur.x + L * Math.cos(snappedAng)).toFixed(2));
+                    nxt.y = Number((cur.y + L * Math.sin(snappedAng)).toFixed(2));
+                    queue.push(nxtId);
+                }
+            }
+        }
+        if (typeof enforceAllValenceAndHydrogens === 'function') enforceAllValenceAndHydrogens(doc);
+        if (typeof persistLibrary === 'function') persistLibrary();
+        if (typeof renderAll === 'function') renderAll();
+        notify('✨ Đã nắn đều độ dài liên kết & góc chuẩn 120°/30°!');
+    }
+
+    // -------------------------------------------------------------------------
+    // FEATURE 8: AUTO-STAMP MOLECULAR FORMULA + MOLAR MASS (M) + UNSATURATION (k)
+    // -------------------------------------------------------------------------
+    function stampMolecularFormulaLabels() {
+        const doc = typeof getDocState === 'function' ? getDocState() : null;
+        if (!doc || !Array.isArray(doc.atoms) || !doc.atoms.length) {
+            notify('Chưa có phân tử nào trên trang để phân tích!');
+            return;
+        }
+        if (typeof saveHistorySnapshot === 'function') saveHistorySnapshot();
+        const atomMap = new Map(doc.atoms.map(a => [a.id, a]));
+        const adj = new Map();
+        const bondOrderSum = new Map();
+        doc.atoms.forEach(a => { adj.set(a.id, []); bondOrderSum.set(a.id, 0); });
+        (doc.bonds || []).forEach(b => {
+            const ord = Number(b.order) || 1;
+            if (adj.has(b.a1) && adj.has(b.a2)) {
+                adj.get(b.a1).push(b.a2);
+                adj.get(b.a2).push(b.a1);
+                bondOrderSum.set(b.a1, bondOrderSum.get(b.a1) + ord);
+                bondOrderSum.set(b.a2, bondOrderSum.get(b.a2) + ord);
+            }
+        });
+
+        const visited = new Set();
+        let stamped = 0;
+        for (const root of doc.atoms) {
+            if (visited.has(root.id)) continue;
+            const comp = [];
+            const q = [root.id];
+            visited.add(root.id);
+            while (q.length) {
+                const id = q.shift();
+                comp.push(atomMap.get(id));
+                for (const nb of (adj.get(id) || [])) {
+                    if (!visited.has(nb)) { visited.add(nb); q.push(nb); }
+                }
+            }
+            if (comp.length < 2) continue;
+            const counts = {};
+            const addEl = (el, cnt) => { counts[el] = (counts[el] || 0) + cnt; };
+            let minX = Infinity, maxX = -Infinity, maxY = -Infinity;
+            for (const a of comp) {
+                if (a.x < minX) minX = a.x;
+                if (a.x > maxX) maxX = a.x;
+                if (a.y > maxY) maxY = a.y;
+                const rawLbl = String(a.label || 'C').replace(/[₀-₉⁰-⁹⁺⁻+-]/g, '').trim() || 'C';
+                // Parse simple group labels like OH, COOH, NH2, NO2, OMe, CH3, Cl, Br
+                const groupExpansions = {
+                    OH: { O: 1, H: 1 }, COOH: { C: 1, O: 2, H: 1 }, CHO: { C: 1, O: 1, H: 1 },
+                    NH2: { N: 1, H: 2 }, NO2: { N: 1, O: 2 }, OMe: { C: 1, O: 1, H: 3 },
+                    OCH3: { C: 1, O: 1, H: 3 }, CH3: { C: 1, H: 3 }, CN: { C: 1, N: 1 },
+                    Ph: { C: 6, H: 5 }, SO3H: { S: 1, O: 3, H: 1 }
+                };
+                if (groupExpansions[rawLbl]) {
+                    Object.entries(groupExpansions[rawLbl]).forEach(([el, c]) => addEl(el, c));
+                } else {
+                    const el = ATOM_WEIGHTS[rawLbl] ? rawLbl : 'C';
+                    addEl(el, 1);
+                    const val = DEFAULT_VALENCE[el] || 0;
+                    const implH = Math.max(0, val - (bondOrderSum.get(a.id) || 0));
+                    if (implH > 0) addEl('H', implH);
+                }
+            }
+            // Hill formula: C, H, then alphabetical
+            const keys = Object.keys(counts).filter(k => counts[k] > 0);
+            const ordered = [];
+            if (counts.C) ordered.push('C');
+            if (counts.H) ordered.push('H');
+            keys.filter(k => k !== 'C' && k !== 'H').sort().forEach(k => ordered.push(k));
+            const formula = ordered.map(el => el + (counts[el] > 1 ? toSub(counts[el]) : '')).join('');
+            let mass = 0;
+            ordered.forEach(el => { mass += (ATOM_WEIGHTS[el] || 12) * counts[el]; });
+            const C = counts.C || 0, H = counts.H || 0, N = counts.N || 0;
+            const X = (counts.F || 0) + (counts.Cl || 0) + (counts.Br || 0) + (counts.I || 0);
+            const kVal = C > 0 ? Math.max(0, (2 * C + 2 + N - H - X) / 2) : 0;
+            const labelTxt = `${formula} · M = ${mass.toFixed(1)} · k = ${Number.isInteger(kVal) ? kVal : kVal.toFixed(1)}`;
+            addTextItemToPage(Math.max(24, (minX + maxX) * 0.5 - 80), maxY + 26, labelTxt, { fontSize: 13, bold: true, color: '#0369a1' });
+            stamped++;
+        }
+        if (stamped > 0) {
+            if (typeof persistLibrary === 'function') persistLibrary();
+            if (typeof renderAll === 'function') renderAll();
+            notify(`🏷️ Đã dán nhãn Công thức · M · k cho ${stamped} phân tử!`);
+        } else {
+            notify('Hãy vẽ ít nhất 1 phân tử (từ 2 nguyên tử trở lên) để dán nhãn!');
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // FEATURE 5: ZEN MODE & MULTI-PAGE A4 PDF EXPORT
+    // -------------------------------------------------------------------------
+    function toggleZenMode(force) {
+        const isZen = typeof force === 'boolean' ? force : !document.body.classList.contains('chemnote-zen-mode');
+        document.body.classList.toggle('chemnote-zen-mode', isZen);
+        let pill = document.getElementById('cnZenExitPill');
+        if (isZen && !pill) {
+            pill = document.createElement('button');
+            pill.id = 'cnZenExitPill';
+            pill.textContent = '✕ Thoát chế độ Tập trung (Alt+Z)';
+            pill.onclick = () => toggleZenMode(false);
+            document.body.appendChild(pill);
+        }
+        if (pill) pill.style.display = isZen ? 'block' : 'none';
+        setTimeout(() => { if (typeof resizeCanvas === 'function') resizeCanvas(); if (typeof renderAll === 'function') renderAll(); }, 60);
+        notify(isZen ? '🧘 Đã bật Chế độ Tập trung (Alt+Z để thoát)' : 'Đã thoát Chế độ Tập trung');
+    }
+
+    function exportNotebookToPDF() {
+        const nb = typeof getActiveNotebook === 'function' ? getActiveNotebook() : null;
+        if (!nb || !Array.isArray(nb.pages) || !nb.pages.length) {
+            notify('Không có trang vở nào để xuất PDF!');
+            return;
+        }
+        const imgs = [];
+        const scale = 2;
+        nb.pages.forEach((pg) => {
+            const cfg = typeof getPagePaperConfig === 'function' ? getPagePaperConfig(pg) : { width: 794, height: 1123, isDark: false };
+            const pw = cfg.width || 794, ph = cfg.height || 1123;
+            const c = document.createElement('canvas');
+            c.width = Math.round(pw * scale);
+            c.height = Math.round(ph * scale);
+            const g = c.getContext('2d');
+            g.scale(scale, scale);
+            if (typeof drawPaperBackground === 'function') drawPaperBackground(g, pg);
+            else { g.fillStyle = '#ffffff'; g.fillRect(0, 0, pw, ph); }
+            const doc = pg.content || {};
+            if (typeof drawPageContent === 'function') drawPageContent(g, doc, !!cfg.isDark);
+            else {
+                (doc.inkStrokes || []).forEach(st => { if (typeof drawSmoothInkStroke === 'function') drawSmoothInkStroke(g, st, !!cfg.isDark); });
+                if (typeof drawChemDocument === 'function') drawChemDocument(g, doc);
+            }
+            imgs.push(c.toDataURL('image/png'));
+        });
+        const win = window.open('', '_blank');
+        if (!win) {
+            notify('Trình duyệt đang chặn cửa sổ in PDF — hãy cho phép Pop-up rồi bấm lại!');
+            return;
+        }
+        win.document.write(`<!DOCTYPE html><html><head><title>${(nb.title || 'ChemNote').replace(/</g, '&lt;')} — PDF</title>
+            <style>@page{size:A4;margin:0}body{margin:0;background:#111}img{display:block;width:210mm;height:auto;page-break-after:always;margin:0 auto;background:#fff}img:last-child{page-break-after:auto}</style>
+            </head><body>${imgs.map(src => `<img src="${src}">`).join('')}
+            <script>window.onload=function(){setTimeout(function(){window.print();},350);};<\/script></body></html>`);
+        win.document.close();
+        notify(`📄 Đã tạo bản in PDF A4 (${imgs.length} trang)! Chọn "Save as PDF" để lưu.`);
+    }
+
+    // -------------------------------------------------------------------------
+    // FEATURE 10: 1-CLICK CHEMISTRY TEMPLATES (CHAIN / ION TABLE / MECHANISM)
+    // -------------------------------------------------------------------------
+    function insertChemTemplate(kind) {
+        const doc = typeof getDocState === 'function' ? getDocState() : null;
+        if (!doc) return;
+        if (typeof saveHistorySnapshot === 'function') saveHistorySnapshot();
+        if (!Array.isArray(doc.rxnArrows)) doc.rxnArrows = [];
+        if (!Array.isArray(doc.inkStrokes)) doc.inkStrokes = [];
+        const baseY = 170;
+
+        const addBoxStroke = (x, y, w, h, col = '#0284c7') => {
+            doc.inkStrokes.push({
+                id: typeof genId === 'function' ? genId('ink') : ('ink_' + Date.now() + Math.random()),
+                mode: 'ballpoint', penStyle: 'ballpoint', color: col, width: 2.0, opacity: 1,
+                snappedShape: { type: 'rect' },
+                points: [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }, { x, y }]
+            });
+        };
+
+        if (kind === 'chain') {
+            const labels = ['Chất A', 'Chất B', 'Chất C', 'Sản phẩm D'];
+            labels.forEach((lbl, i) => {
+                const bx = 55 + i * 180;
+                addBoxStroke(bx, baseY, 110, 52, '#0284c7');
+                addTextItemToPage(bx + 18, baseY + 18, lbl, { fontSize: 14, bold: true, color: '#0f172a' });
+                if (i < labels.length - 1) {
+                    doc.rxnArrows.push({
+                        id: typeof genId === 'function' ? genId('rxn') : ('rxn_' + Date.now() + i),
+                        x1: bx + 116, y1: baseY + 26, x2: bx + 174, y2: baseY + 26,
+                        type: 'normal', topText: `(${i + 1}) t°, xt`, botText: '', color: '#0f172a'
+                    });
+                }
+            });
+            notify('🧪 Đã chèn khung Chuỗi Chuyển Hóa (A → B → C → D)!');
+        } else if (kind === 'ion_table') {
+            const cols = ['Chất / Ion', 'Thuốc thử', 'Hiện tượng', 'PTHH minh họa'];
+            const colW = [130, 145, 195, 220];
+            let cx = 50;
+            const totalW = colW.reduce((a, b) => a + b, 0);
+            for (let r = 0; r <= 4; r++) {
+                const ry = baseY + r * 42;
+                doc.inkStrokes.push({
+                    id: typeof genId === 'function' ? genId('ink') : ('ink_h_' + r + '_' + Date.now()),
+                    mode: 'ballpoint', penStyle: 'ballpoint', color: r <= 1 ? '#0284c7' : '#64748b', width: r <= 1 ? 2.2 : 1.4, opacity: 1,
+                    snappedShape: { type: 'line' }, points: [{ x: 50, y: ry }, { x: 50 + totalW, y: ry }]
+                });
+            }
+            for (let ci = 0; ci <= cols.length; ci++) {
+                doc.inkStrokes.push({
+                    id: typeof genId === 'function' ? genId('ink') : ('ink_v_' + ci + '_' + Date.now()),
+                    mode: 'ballpoint', penStyle: 'ballpoint', color: '#64748b', width: 1.4, opacity: 1,
+                    snappedShape: { type: 'line' }, points: [{ x: cx, y: baseY }, { x: cx, y: baseY + 168 }]
+                });
+                if (ci < cols.length) {
+                    addTextItemToPage(cx + 10, baseY + 13, cols[ci], { fontSize: 13, bold: true, color: '#0369a1' });
+                    cx += colW[ci];
+                }
+            }
+            notify('📊 Đã chèn Bảng Nhận Biết Hóa Học (4 cột)!');
+        } else if (kind === 'mechanism') {
+            const steps = ['Bước 1: Hoạt hóa / Tấn công nucleophin', 'Bước 2: Trạng thái trung gian (Cacbcation / Tứ diện)', 'Bước 3: Tách nhóm xuất → Sản phẩm chính'];
+            steps.forEach((st, idx) => {
+                const sy = baseY + idx * 125;
+                addBoxStroke(55, sy, 680, 96, idx === 2 ? '#059669' : '#0284c7');
+                addTextItemToPage(68, sy + 10, st, { fontSize: 13, bold: true, color: idx === 2 ? '#047857' : '#0369a1' });
+            });
+            notify('🧬 Đã chèn Khung Cơ Chế Phản Ứng 3 bước!');
+        }
+        if (typeof persistLibrary === 'function') persistLibrary();
+        if (typeof renderAll === 'function') renderAll();
+    }
+
+    // -------------------------------------------------------------------------
+    // FEATURE 1: SMART RIGHT-CLICK CONTEXT MENU (ATOMS / BONDS / CANVAS)
+    // -------------------------------------------------------------------------
+    function hideContextMenu() {
+        const m = document.getElementById('cnContextMenu');
+        if (m) m.remove();
+    }
+
+    function openSmartContextMenu(clientX, clientY) {
+        hideContextMenu();
+        const doc = typeof getDocState === 'function' ? getDocState() : null;
+        const pt = getCanvasLocalWorld(clientX, clientY);
+        if (!doc || !pt) return;
+
+        const hitAtom = typeof findNearestAtom === 'function' ? findNearestAtom(pt.x, pt.y, 18) : null;
+        const hitBond = (!hitAtom && typeof findNearestBond === 'function') ? findNearestBond(pt.x, pt.y, 14) : null;
+
+        const menu = document.createElement('div');
+        menu.id = 'cnContextMenu';
+        menu.style.left = Math.min(window.innerWidth - 270, Math.max(8, clientX)) + 'px';
+        menu.style.top = Math.min(window.innerHeight - 310, Math.max(8, clientY)) + 'px';
+
+        const applyMutation = (fn) => {
+            if (typeof saveHistorySnapshot === 'function') saveHistorySnapshot();
+            fn();
+            if (typeof enforceAllValenceAndHydrogens === 'function') enforceAllValenceAndHydrogens(doc);
+            if (typeof persistLibrary === 'function') persistLibrary();
+            if (typeof renderAll === 'function') renderAll();
+            hideContextMenu();
+        };
+
+        if (hitAtom) {
+            menu.innerHTML = `<div class="cn-ctx-title">⚛ Nguyên tử: ${hitAtom.label || 'C'}</div><div class="cn-ctx-grid" id="cnCtxAtomGrid"></div>`;
+            const grid = menu.querySelector('#cnCtxAtomGrid');
+            ['C', 'O', 'N', 'S', 'OH', 'COOH', 'NO2', 'NH2', 'Cl', 'Br', 'OMe', 'Ph'].forEach(lbl => {
+                const b = document.createElement('button');
+                b.className = 'cn-ctx-chip';
+                b.textContent = lbl;
+                b.onclick = () => applyMutation(() => { hitAtom.label = lbl; });
+                grid.appendChild(b);
+            });
+            const addRow = (txt, fn, danger = false) => {
+                const b = document.createElement('button');
+                b.className = 'cn-ctx-item' + (danger ? ' danger' : '');
+                b.textContent = txt;
+                b.onclick = fn;
+                menu.appendChild(b);
+            };
+            addRow('➕ Gắn điện tích (+)', () => applyMutation(() => { hitAtom.charge = (hitAtom.charge || 0) + 1; }));
+            addRow('➖ Gắn điện tích (−)', () => applyMutation(() => { hitAtom.charge = (hitAtom.charge || 0) - 1; }));
+            addRow('⬡ Gắn vòng Benzen vào đỉnh', () => { hideContextMenu(); if (typeof stampRingAt === 'function') stampRingAt(hitAtom.x, hitAtom.y, 'benzene'); });
+            addRow('🗑 Xóa nguyên tử này', () => applyMutation(() => {
+                doc.atoms = doc.atoms.filter(a => a.id !== hitAtom.id);
+                doc.bonds = doc.bonds.filter(b => b.a1 !== hitAtom.id && b.a2 !== hitAtom.id);
+            }), true);
+        } else if (hitBond) {
+            menu.innerHTML = `<div class="cn-ctx-title">🔗 Liên kết (Bậc ${hitBond.order || 1})</div>`;
+            const addRow = (txt, fn, danger = false) => {
+                const b = document.createElement('button');
+                b.className = 'cn-ctx-item' + (danger ? ' danger' : '');
+                b.textContent = txt;
+                b.onclick = fn;
+                menu.appendChild(b);
+            };
+            addRow('— Liên kết Đơn (1)', () => applyMutation(() => { hitBond.order = 1; hitBond.stereo = null; }));
+            addRow('═ Liên kết Đôi (2)', () => applyMutation(() => { hitBond.order = 2; hitBond.stereo = null; }));
+            addRow('≡ Liên kết Ba (3)', () => applyMutation(() => { hitBond.order = 3; hitBond.stereo = null; }));
+            addRow('▲ Nét lập thể Đậm (Wedge)', () => applyMutation(() => { hitBond.order = 1; hitBond.stereo = 'wedge'; }));
+            addRow('▤ Nét lập thể Đứt (Dash)', () => applyMutation(() => { hitBond.order = 1; hitBond.stereo = 'dash'; }));
+            addRow('⬡ Ghép vòng Benzen vào cạnh này', () => {
+                const a1 = doc.atoms.find(a => a.id === hitBond.a1), a2 = doc.atoms.find(a => a.id === hitBond.a2);
+                hideContextMenu();
+                if (a1 && a2 && typeof stampRingAt === 'function') stampRingAt((a1.x + a2.x) * 0.5, (a1.y + a2.y) * 0.5, 'benzene');
+            });
+            addRow('🗑 Xóa liên kết này', () => applyMutation(() => {
+                doc.bonds = doc.bonds.filter(b => b.id !== hitBond.id);
+            }), true);
+        } else {
+            menu.innerHTML = `<div class="cn-ctx-title">⚡ Thao tác nhanh ChemNote Pro</div>`;
+            const addRow = (txt, fn) => {
+                const b = document.createElement('button');
+                b.className = 'cn-ctx-item';
+                b.textContent = txt;
+                b.onclick = () => { hideContextMenu(); fn(); };
+                menu.appendChild(b);
+            };
+            addRow('📋 Copy ảnh PNG trong suốt (3×)', copyTransparentChemistryPNG);
+            addRow('✨ Nắn đẹp công thức (120°)', cleanUpChemStructure);
+            addRow('🏷️ Dán nhãn Công thức · M · k', stampMolecularFormulaLabels);
+            addRow('🔍 Kính lúp viết chữ nhỏ', openZoomBox);
+            addRow(laserActive ? '⭕ Tắt Bút Laser' : '🔴 Bật Bút Laser trình chiếu', () => toggleLaserPointerMode());
+            addRow('🧘 Chế độ Tập trung (Zen)', () => toggleZenMode());
+            addRow('📄 Xuất PDF cả quyển vở A4', exportNotebookToPDF);
+        }
+        document.body.appendChild(menu);
+    }
+
+    // -------------------------------------------------------------------------
+    // PRO POWER TOOLS MODAL (ALL 10 FEATURES IN ONE CLEAN HUB)
+    // -------------------------------------------------------------------------
+    function openChemProToolsModal() {
+        let modal = document.getElementById('cnProToolsModal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'cnProToolsModal';
+            modal.className = 'fixed inset-0 bg-black/75 z-[960] flex items-center justify-center p-3 sm:p-4';
+            modal.style.backdropFilter = 'blur(8px)';
+            modal.onclick = () => modal.classList.add('hidden');
+            modal.innerHTML = `
+                <div onclick="event.stopPropagation()" class="help-modal-card w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+                    <div class="flex items-center justify-between px-4 py-3 border-b border-black/15">
+                        <div>
+                            <div class="font-extrabold text-sm" style="color:var(--text-main);">⚡ Bộ Tiện Ích Pro ChemNote (v15.19.0)</div>
+                            <div class="text-[11px]" style="color:var(--text-muted);">10 công cụ tối ưu hóa việc vẽ Hóa học, viết chữ &amp; giảng dạy trên PC / iPad</div>
+                        </div>
+                        <button onclick="document.getElementById('cnProToolsModal').classList.add('hidden')" class="w-8 h-8 rounded-lg text-sm font-bold" style="background:rgba(148,163,184,0.16);color:var(--text-main);">✕</button>
+                    </div>
+                    <div class="flex-1 overflow-y-auto p-4 space-y-3 text-xs">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <button type="button" id="cnBtnZoomBox" class="p-3 rounded-xl border border-sky-400/35 bg-sky-500/10 hover:bg-sky-500/20 text-left transition">
+                                <div class="font-extrabold text-sky-300">🔍 Kính Lúp Viết Chữ Nhỏ (Zoom Box)</div>
+                                <div class="text-[11px] text-slate-300 mt-0.5">Phóng to khung viết ở cạnh dưới, tự trượt ngang chuẩn GoodNotes.</div>
+                            </button>
+                            <button type="button" id="cnBtnCopyPng" class="p-3 rounded-xl border border-emerald-400/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-left transition">
+                                <div class="font-extrabold text-emerald-300">📋 Copy Ảnh PNG Nền Trong Suốt (3×)</div>
+                                <div class="text-[11px] text-slate-300 mt-0.5">Phím tắt Ctrl+Shift+C — dán thẳng vào Word, Slide, Zalo.</div>
+                            </button>
+                            <button type="button" id="cnBtnCleanUp" class="p-3 rounded-xl border border-amber-400/35 bg-amber-500/10 hover:bg-amber-500/20 text-left transition">
+                                <div class="font-extrabold text-amber-300">✨ Nắn Đẹp Công Thức (Clean Up 120°)</div>
+                                <div class="text-[11px] text-slate-300 mt-0.5">Phím tắt Ctrl+Shift+K — căn đều độ dài &amp; góc liên kết chuẩn ChemDraw.</div>
+                            </button>
+                            <button type="button" id="cnBtnFormulaTag" class="p-3 rounded-xl border border-indigo-400/35 bg-indigo-500/10 hover:bg-indigo-500/20 text-left transition">
+                                <div class="font-extrabold text-indigo-300">🏷️ Dán Nhãn CTPT · M · Độ Bất Bão Hòa (k)</div>
+                                <div class="text-[11px] text-slate-300 mt-0.5">Tự tính CₓHᵧO𝓏, M (g/mol), k và dán nhãn ngay dưới hình vẽ.</div>
+                            </button>
+                            <button type="button" id="cnBtnLaser" class="p-3 rounded-xl border border-rose-400/35 bg-rose-500/10 hover:bg-rose-500/20 text-left transition">
+                                <div class="font-extrabold text-rose-300">🔴 Bút Laser Trình Chiếu (Tự Tan Sau 2s)</div>
+                                <div class="text-[11px] text-slate-300 mt-0.5">Khoanh chỉ nổi bật khi dạy học / quay video, không làm bẩn vở.</div>
+                            </button>
+                            <button type="button" id="cnBtnZenPdf" class="p-3 rounded-xl border border-purple-400/35 bg-purple-500/10 hover:bg-purple-500/20 text-left transition">
+                                <div class="font-extrabold text-purple-300">🧘 Chế Độ Tập Trung (Zen Mode · Alt+Z)</div>
+                                <div class="text-[11px] text-slate-300 mt-0.5">Ẩn toàn bộ thanh thừa để trang giấy rộng tối đa 100%.</div>
+                            </button>
+                        </div>
+
+                        <!-- Auto-Subscript Chemistry Text Box -->
+                        <div class="p-3 rounded-xl border border-sky-400/30 bg-slate-900/60 space-y-2">
+                            <div class="font-extrabold text-sky-300">⚗️ Gõ Phương Trình / Công Thức Tự Động Chỉ Số (Auto-Subscript)</div>
+                            <div class="flex gap-2">
+                                <input id="cnAutoSubInput" type="text" placeholder="VD: Fe2(SO4)3 + 6NaOH -> 2Fe(OH)3 + 3Na2SO4 hoặc Cr2O7^2-" class="flex-1 h-9 px-3 rounded-lg bg-slate-950/90 border border-white/15 text-white text-xs outline-none" />
+                                <button type="button" id="cnAutoSubInsertBtn" class="px-3.5 h-9 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs shrink-0">Chèn ra giấy</button>
+                            </div>
+                            <div id="cnAutoSubPreview" class="text-xs font-bold text-emerald-300 min-h-[18px]">Xem trước: H₂SO₄ + BaCl₂ → BaSO₄ + 2HCl</div>
+                        </div>
+
+                        <!-- 1-Click Chem Templates + Multi-Page PDF -->
+                        <div class="p-3 rounded-xl border border-white/10 bg-slate-900/50 space-y-2">
+                            <div class="font-extrabold text-amber-300">📐 Mẫu Khung Hóa Học 1-Chạm &amp; Xuất PDF A4</div>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" id="cnTplChain" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-sky-600 text-white font-bold text-[11px]">🧪 Chuỗi A → B → C → D</button>
+                                <button type="button" id="cnTplIon" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-sky-600 text-white font-bold text-[11px]">📊 Bảng Nhận Biết 4 Cột</button>
+                                <button type="button" id="cnTplMech" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-sky-600 text-white font-bold text-[11px]">🧬 Khung Cơ Chế 3 Bước</button>
+                                <button type="button" id="cnBtnPdfExport" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px]">📄 Xuất PDF Nguyên Quyển Vở</button>
+                            </div>
+                        </div>
+
+                        <div class="text-[11px] text-slate-400 px-1">
+                            💡 <b>Mẹo PC:</b> Bấm <b>Chuột phải</b> trực tiếp lên nguyên tử / liên kết để đổi nhanh bậc liên kết, nhóm chức &amp; ghép vòng; rê chuột công cụ <b>Vòng</b> gần vòng cũ sẽ hiện <b>Bóng mờ xem trước</b>!
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+
+            const closeAnd = (fn) => () => { modal.classList.add('hidden'); fn(); };
+            document.getElementById('cnBtnZoomBox').onclick = closeAnd(openZoomBox);
+            document.getElementById('cnBtnCopyPng').onclick = closeAnd(copyTransparentChemistryPNG);
+            document.getElementById('cnBtnCleanUp').onclick = closeAnd(cleanUpChemStructure);
+            document.getElementById('cnBtnFormulaTag').onclick = closeAnd(stampMolecularFormulaLabels);
+            document.getElementById('cnBtnLaser').onclick = closeAnd(() => toggleLaserPointerMode());
+            document.getElementById('cnBtnZenPdf').onclick = closeAnd(() => toggleZenMode());
+            document.getElementById('cnTplChain').onclick = closeAnd(() => insertChemTemplate('chain'));
+            document.getElementById('cnTplIon').onclick = closeAnd(() => insertChemTemplate('ion_table'));
+            document.getElementById('cnTplMech').onclick = closeAnd(() => insertChemTemplate('mechanism'));
+            document.getElementById('cnBtnPdfExport').onclick = closeAnd(exportNotebookToPDF);
+
+            const subIn = document.getElementById('cnAutoSubInput');
+            const subPrev = document.getElementById('cnAutoSubPreview');
+            subIn.addEventListener('input', () => {
+                subPrev.textContent = 'Xem trước: ' + (formatChemFormulaText(subIn.value) || '...');
+            });
+            document.getElementById('cnAutoSubInsertBtn').onclick = () => {
+                const formatted = formatChemFormulaText(subIn.value);
+                if (!formatted) { notify('Hãy nhập công thức trước!'); return; }
+                if (typeof saveHistorySnapshot === 'function') saveHistorySnapshot();
+                addTextItemToPage(110, 180, formatted, { fontSize: 16, bold: true });
+                if (typeof persistLibrary === 'function') persistLibrary();
+                if (typeof renderAll === 'function') renderAll();
+                modal.classList.add('hidden');
+                notify('⚗️ Đã chèn công thức: ' + formatted);
+            };
+        }
+        modal.classList.remove('hidden');
+    }
+
+    // -------------------------------------------------------------------------
+    // RENDER OVERLAY HOOK (GHOST RING + LASER TRAIL + ZOOM BOX TARGET)
+    // -------------------------------------------------------------------------
+    window.renderChemNoteProOverlays = function (targetCtx) {
+        if (!targetCtx) return;
+
+        // 1. Ghost Ring Preview when hovering with Ring Tool
+        if (window.unifiedTool === 'chem_ring' && ghostHoverPos && !(typeof isDrawing !== 'undefined' && isDrawing)) {
+            const rType = typeof activeRingType !== 'undefined' ? activeRingType : 'benzene';
+            const ghost = computeGhostRingPreview(ghostHoverPos.x, ghostHoverPos.y, rType);
+            if (ghost && ghost.verts && ghost.verts.length >= 3) {
+                targetCtx.save();
+                targetCtx.strokeStyle = ghost.fused ? '#10b981' : '#38bdf8';
+                targetCtx.fillStyle = ghost.fused ? 'rgba(16, 185, 129, 0.12)' : 'rgba(56, 189, 248, 0.09)';
+                targetCtx.lineWidth = ghost.fused ? 2.4 : 1.8;
+                targetCtx.setLineDash([6, 4]);
+                targetCtx.beginPath();
+                targetCtx.moveTo(ghost.verts[0].x, ghost.verts[0].y);
+                for (let i = 1; i < ghost.verts.length; i++) targetCtx.lineTo(ghost.verts[i].x, ghost.verts[i].y);
+                targetCtx.closePath();
+                targetCtx.fill();
+                targetCtx.stroke();
+                targetCtx.setLineDash([]);
+                if (ghost.fused && ghost.label) {
+                    targetCtx.fillStyle = 'rgba(6, 78, 59, 0.92)';
+                    targetCtx.fillRect(ghost.cx - 54, ghost.cy - 11, 108, 22);
+                    targetCtx.fillStyle = '#a7f3d0';
+                    targetCtx.font = '800 10.5px Inter, sans-serif';
+                    targetCtx.textAlign = 'center';
+                    targetCtx.textBaseline = 'middle';
+                    targetCtx.fillText(ghost.label, ghost.cx, ghost.cy);
+                }
+                targetCtx.restore();
+            }
+        }
+
+        // 2. Zoom Box target rectangle on main page
+        if (zoomBoxState.open) {
+            targetCtx.save();
+            targetCtx.strokeStyle = '#0ea5e9';
+            targetCtx.fillStyle = 'rgba(14, 165, 233, 0.08)';
+            targetCtx.lineWidth = 2;
+            targetCtx.setLineDash([6, 4]);
+            targetCtx.fillRect(zoomBoxState.wx, zoomBoxState.wy, zoomBoxState.ww, zoomBoxState.wh);
+            targetCtx.strokeRect(zoomBoxState.wx, zoomBoxState.wy, zoomBoxState.ww, zoomBoxState.wh);
+            targetCtx.setLineDash([]);
+            targetCtx.restore();
+        }
+
+        // 3. Presentation Laser Pointer glowing fading trail
+        if (laserPoints.length > 1) {
+            const now = performance.now();
+            targetCtx.save();
+            targetCtx.lineCap = 'round';
+            targetCtx.lineJoin = 'round';
+            for (let i = 1; i < laserPoints.length; i++) {
+                const p0 = laserPoints[i - 1], p1 = laserPoints[i];
+                if (p1.break) continue;
+                const age = now - p1.t;
+                const alpha = Math.max(0, 1 - age / 1800);
+                if (alpha <= 0.01) continue;
+                targetCtx.strokeStyle = `rgba(244, 63, 94, ${alpha * 0.38})`;
+                targetCtx.lineWidth = 10 * alpha + 2;
+                targetCtx.beginPath(); targetCtx.moveTo(p0.x, p0.y); targetCtx.lineTo(p1.x, p1.y); targetCtx.stroke();
+                targetCtx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.92})`;
+                targetCtx.lineWidth = 3 * alpha + 0.8;
+                targetCtx.beginPath(); targetCtx.moveTo(p0.x, p0.y); targetCtx.lineTo(p1.x, p1.y); targetCtx.stroke();
+            }
+            targetCtx.restore();
+        }
+    };
+
+    // -------------------------------------------------------------------------
+    // CANVAS & KEYBOARD EVENT WIRING
+    // -------------------------------------------------------------------------
+    function bindProEvents() {
+        const cv = document.getElementById('chemCanvas');
+        if (!cv) return;
+
+        cv.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            openSmartContextMenu(e.clientX, e.clientY);
+        });
+
+        cv.addEventListener('pointermove', (e) => {
+            if (window.unifiedTool === 'chem_ring') {
+                const pt = getCanvasLocalWorld(e.clientX, e.clientY);
+                if (pt) {
+                    ghostHoverPos = pt;
+                    if (typeof renderAll === 'function') renderAll();
+                }
+            } else if (ghostHoverPos) {
+                ghostHoverPos = null;
+            }
+            if (laserActive && laserDrawing) {
+                e.stopImmediatePropagation();
+                const pt = getCanvasLocalWorld(e.clientX, e.clientY);
+                if (pt) {
+                    laserPoints.push({ x: pt.x, y: pt.y, t: performance.now(), break: false });
+                    if (!laserRafId) laserRafId = requestAnimationFrame(pumpLaserAnimation);
+                }
+            }
+        }, true);
+
+        cv.addEventListener('pointerdown', (e) => {
+            hideContextMenu();
+            if (laserActive && e.button === 0) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                laserDrawing = true;
+                const pt = getCanvasLocalWorld(e.clientX, e.clientY);
+                if (pt) {
+                    laserPoints.push({ x: pt.x, y: pt.y, t: performance.now(), break: true });
+                    if (!laserRafId) laserRafId = requestAnimationFrame(pumpLaserAnimation);
+                }
+            }
+        }, true);
+
+        window.addEventListener('pointerup', () => { laserDrawing = false; });
+        window.addEventListener('click', (e) => {
+            if (!e.target.closest || !e.target.closest('#cnContextMenu')) hideContextMenu();
+        });
+
+        window.addEventListener('keydown', (e) => {
+            const tag = (e.target && e.target.tagName || '').toUpperCase();
+            if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+            if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === 'KeyC') {
+                e.preventDefault();
+                copyTransparentChemistryPNG();
+            } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === 'KeyK') {
+                e.preventDefault();
+                cleanUpChemStructure();
+            } else if (e.altKey && e.code === 'KeyZ') {
+                e.preventDefault();
+                toggleZenMode();
+            } else if (e.code === 'Escape') {
+                hideContextMenu();
+                if (laserActive) toggleLaserPointerMode(false);
+                if (document.body.classList.contains('chemnote-zen-mode')) toggleZenMode(false);
+                document.getElementById('cnProToolsModal')?.classList.add('hidden');
+            }
+        });
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindProEvents);
+    else bindProEvents();
+
+    // Expose globals cleanly
+    window.openChemProToolsModal = openChemProToolsModal;
+    window.copyTransparentChemistryPNG = copyTransparentChemistryPNG;
+    window.cleanUpChemStructure = cleanUpChemStructure;
+    window.stampMolecularFormulaLabels = stampMolecularFormulaLabels;
+    window.toggleZenMode = toggleZenMode;
+    window.exportNotebookToPDF = exportNotebookToPDF;
+    window.openZoomBox = openZoomBox;
+    window.closeZoomBox = closeZoomBox;
+    window.toggleLaserPointerMode = toggleLaserPointerMode;
+    window.insertChemTemplate = insertChemTemplate;
+    window.formatChemFormulaText = formatChemFormulaText;
+})();

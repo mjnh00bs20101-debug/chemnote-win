@@ -2199,6 +2199,10 @@ function renderAllPagesOnContext(targetCtx, includeCurrentInk = true, cullPadPx 
             }
         }
 
+        if (allowOverlay && typeof window.renderChemNoteProOverlays === 'function') {
+            try { window.renderChemNoteProOverlays(targetCtx, pg); } catch (_) {}
+        }
+
         if (allowOverlay && (window.unifiedTool === 'chem_move' || window.unifiedTool === 'chem_mech_arrow')) {
             const docCur = pg.content || createEmptyPageContent();
             (docCur.mechArrows || []).forEach(ma => {
