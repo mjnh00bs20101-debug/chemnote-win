@@ -3614,13 +3614,43 @@ function togglePresenterPopover(ev) {
     }
 }
 
+let audienceStreamCanvas = null;
+let audienceStreamObj = null;
+let audienceKeepAliveTimer = null;
+window.audiencePointerStyle = 'pen';
+window.audienceTeacherPointer = { x: 0, y: 0, visible: false, pressed: false };
+
+function setAudiencePointerStyle(style) {
+    const valid = ['dot', 'pen', 'arrow', 'none'];
+    window.audiencePointerStyle = valid.includes(style) ? style : 'pen';
+    valid.forEach(s => {
+        const el = document.getElementById('audPtrBtn-' + s);
+        if (el) el.classList.toggle('active', s === window.audiencePointerStyle);
+    });
+    if (typeof syncAudienceAndRecordingFrames === 'function') syncAudienceAndRecordingFrames(true);
+    const names = { dot: '• Chấm sáng', pen: '✏️ Icon Bút', arrow: '➤ Con trỏ chuột', none: 'Ẩn con trỏ' };
+    if (typeof showGestureToast === 'function') showGestureToast('Con trỏ Bảng trắng: ' + names[window.audiencePointerStyle]);
+}
+
+function stopAudienceLiveStream() {
+    if (audienceKeepAliveTimer) {
+        clearInterval(audienceKeepAliveTimer);
+        audienceKeepAliveTimer = null;
+    }
+    if (audienceStreamObj) {
+        try { audienceStreamObj.getTracks().forEach(t => t.stop()); } catch (_) {}
+        audienceStreamObj = null;
+    }
+    audienceStreamCanvas = null;
+}
+
 function openAudienceProjectorWindow() {
     if (isAudienceWindowOpen()) {
         try { audienceWindow.focus(); } catch (e) {}
         syncPresentationModeUI();
         return audienceWindow;
     }
-    const win = window.open('', 'ChemNotesAudienceView', 'width=1024,height=768,menubar=no,toolbar=no,location=no,status=no');
+    const win = window.open('', 'ChemNotesAudienceView', 'width=1280,height=720,menubar=no,toolbar=no,location=no,status=no');
     if (!win) {
         if (typeof showGestureToast === 'function') {
             showGestureToast('Trình duyệt đang chặn Popup — hãy cho phép mở cửa sổ để trình chiếu Bảng Trắng');
@@ -3628,31 +3658,62 @@ function openAudienceProjectorWindow() {
         return null;
     }
     audienceWindow = win;
+    stopAudienceLiveStream();
     try {
         const d = win.document;
         d.open();
         d.write(`<!DOCTYPE html>
-<html lang="vi"><head><meta charset="utf-8"><title>ChemNote — Bảng Trắng Học Sinh (Zoom / Google Meet)</title>
-<style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#ffffff;}canvas{display:block;width:100vw;height:100vh;}</style>
-</head><body><canvas id="audienceCanvas"></canvas></body></html>`);
+<html lang="vi"><head><meta charset="utf-8"><title>ChemNote — Bảng Trắng Học Sinh (LIVE)</title>
+<style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#ffffff;}video,canvas{display:block;width:100vw;height:100vh;object-fit:contain;background:#ffffff;}</style>
+</head><body><video id="audienceVideo" autoplay muted playsinline></video><canvas id="audienceCanvas" style="display:none;"></canvas></body></html>`);
         d.close();
+
+        // Pipe live 30FPS MediaStream from active parent canvas -> background/unfocused tab NEVER freezes!
+        const srcCan = document.createElement('canvas');
+        srcCan.width = 1600;
+        srcCan.height = 900;
+        audienceStreamCanvas = srcCan;
+        const vidEl = d.getElementById('audienceVideo');
+        const canEl = d.getElementById('audienceCanvas');
+        if (vidEl && typeof srcCan.captureStream === 'function') {
+            audienceStreamObj = srcCan.captureStream(30);
+            vidEl.srcObject = audienceStreamObj;
+            vidEl.play().catch(() => {});
+        } else if (canEl) {
+            if (vidEl) vidEl.style.display = 'none';
+            canEl.style.display = 'block';
+        }
+
         win.addEventListener('resize', () => {
-            if (typeof syncAudienceAndRecordingFrames === 'function') syncAudienceAndRecordingFrames();
+            if (typeof syncAudienceAndRecordingFrames === 'function') syncAudienceAndRecordingFrames(true);
         });
         win.addEventListener('beforeunload', () => {
+            stopAudienceLiveStream();
             audienceWindow = null;
             syncPresentationModeUI();
         });
+
+        // Heartbeat sync so background tab stays 100% live even during hover/scroll/laser
+        audienceKeepAliveTimer = setInterval(() => {
+            if (!audienceWindow || audienceWindow.closed) {
+                stopAudienceLiveStream();
+                audienceWindow = null;
+                syncPresentationModeUI();
+                return;
+            }
+            if (typeof syncAudienceAndRecordingFrames === 'function') syncAudienceAndRecordingFrames(false);
+        }, 65);
     } catch (e) {}
     syncPresentationModeUI();
-    if (typeof syncAudienceAndRecordingFrames === 'function') syncAudienceAndRecordingFrames();
+    if (typeof syncAudienceAndRecordingFrames === 'function') syncAudienceAndRecordingFrames(true);
     if (typeof showGestureToast === 'function') {
-        showGestureToast('Đã mở Bảng Trắng Học Sinh! Khi Share Zoom/Meet hãy chọn cửa sổ này');
+        showGestureToast('Đã mở Bảng Trắng LIVE! Tự động cập nhật thời gian thực ngay cả khi để tab nền.');
     }
     return win;
 }
 
 function closeAudienceProjectorWindow() {
+    stopAudienceLiveStream();
     if (audienceWindow && !audienceWindow.closed) {
         try { audienceWindow.close(); } catch (e) {}
     }

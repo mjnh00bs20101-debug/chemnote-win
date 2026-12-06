@@ -2702,15 +2702,33 @@
         }, { passive: true });
 
         cv.addEventListener('pointermove', (e) => {
+            const pt = getCanvasLocalWorld(e.clientX, e.clientY);
+            if (pt) {
+                window.audienceTeacherPointer = { x: pt.x, y: pt.y, visible: true, pressed: (e.buttons || 0) > 0 };
+                if (typeof syncAudienceAndRecordingFrames === 'function') syncAudienceAndRecordingFrames(false);
+            }
             if (window.unifiedTool === 'chem_ring') {
-                const pt = getCanvasLocalWorld(e.clientX, e.clientY);
                 if (pt) { ghostHoverPos = pt; if (typeof renderAll === 'function') renderAll(); }
             } else if (ghostHoverPos) {
                 ghostHoverPos = null;
             }
         }, true);
 
-        cv.addEventListener('pointerdown', () => { hideContextMenu(); hideLaserFadePopover(); }, true);
+        cv.addEventListener('pointerleave', () => {
+            if (window.audienceTeacherPointer) {
+                window.audienceTeacherPointer.visible = false;
+                if (typeof syncAudienceAndRecordingFrames === 'function') syncAudienceAndRecordingFrames(true);
+            }
+        });
+
+        cv.addEventListener('pointerdown', (e) => {
+            hideContextMenu(); hideLaserFadePopover();
+            const pt = getCanvasLocalWorld(e.clientX, e.clientY);
+            if (pt) {
+                window.audienceTeacherPointer = { x: pt.x, y: pt.y, visible: true, pressed: true };
+                if (typeof syncAudienceAndRecordingFrames === 'function') syncAudienceAndRecordingFrames(false);
+            }
+        }, true);
         window.addEventListener('click', (e) => {
             if (!e.target.closest || !e.target.closest('#cnContextMenu')) hideContextMenu();
             if (!e.target.closest || (!e.target.closest('#cnLaserFadePopover') && !e.target.closest('#sp-laser'))) hideLaserFadePopover();

@@ -1698,6 +1698,80 @@ function drawLiveDragPreviewOnContext(targetCtx) {
     targetCtx.restore();
 }
 
+function drawAudienceTeacherCursor(targetCtx) {
+    const ptr = typeof window !== 'undefined' ? window.audienceTeacherPointer : null;
+    if (!ptr || !ptr.visible || !Number.isFinite(ptr.x) || !Number.isFinite(ptr.y)) return;
+    const isLaserTool = typeof window !== 'undefined' && window.unifiedTool === 'pen_laser';
+    const style = isLaserTool ? 'laser' : ((typeof window !== 'undefined' && window.audiencePointerStyle) || 'pen');
+    if (style === 'none') return;
+
+    const x = ptr.x, y = ptr.y;
+    targetCtx.save();
+    if (style === 'laser') {
+        targetCtx.fillStyle = 'rgba(244, 63, 94, 0.28)';
+        targetCtx.beginPath(); targetCtx.arc(x, y, 13, 0, Math.PI * 2); targetCtx.fill();
+        targetCtx.fillStyle = '#e11d48';
+        targetCtx.beginPath(); targetCtx.arc(x, y, 5.5, 0, Math.PI * 2); targetCtx.fill();
+        targetCtx.fillStyle = '#ffffff';
+        targetCtx.beginPath(); targetCtx.arc(x, y, 2.2, 0, Math.PI * 2); targetCtx.fill();
+    } else if (style === 'dot') {
+        const ringR = ptr.pressed ? 11 : 9;
+        targetCtx.fillStyle = 'rgba(14, 165, 233, 0.22)';
+        targetCtx.beginPath(); targetCtx.arc(x, y, ringR, 0, Math.PI * 2); targetCtx.fill();
+        targetCtx.strokeStyle = '#ffffff';
+        targetCtx.lineWidth = 2;
+        targetCtx.fillStyle = '#e11d48';
+        targetCtx.beginPath(); targetCtx.arc(x, y, 4.4, 0, Math.PI * 2); targetCtx.fill(); targetCtx.stroke();
+    } else if (style === 'pen') {
+        // Sleek vector pen tilted 45° with tip landing right on (x, y)
+        targetCtx.translate(x, y);
+        const s = ptr.pressed ? 0.92 : 1.0;
+        targetCtx.scale(s, s);
+        // Subtle dot at exact tip
+        targetCtx.fillStyle = 'rgba(14, 165, 233, 0.35)';
+        targetCtx.beginPath(); targetCtx.arc(0, 0, 4.5, 0, Math.PI * 2); targetCtx.fill();
+        // Pen body pointing up-right from tip (0,0)
+        targetCtx.beginPath();
+        targetCtx.moveTo(0, 0);
+        targetCtx.lineTo(5, -13);
+        targetCtx.lineTo(19, -27);
+        targetCtx.lineTo(25, -21);
+        targetCtx.lineTo(11, -7);
+        targetCtx.closePath();
+        targetCtx.fillStyle = '#0284c7';
+        targetCtx.strokeStyle = '#ffffff';
+        targetCtx.lineWidth = 1.8;
+        targetCtx.fill();
+        targetCtx.stroke();
+        // Pen nib tip
+        targetCtx.beginPath();
+        targetCtx.moveTo(0, 0);
+        targetCtx.lineTo(4.2, -9.8);
+        targetCtx.lineTo(8.5, -5.5);
+        targetCtx.closePath();
+        targetCtx.fillStyle = '#0f172a';
+        targetCtx.fill();
+    } else if (style === 'arrow') {
+        // Crisp high-contrast mouse pointer arrow with white border
+        targetCtx.translate(x, y);
+        targetCtx.beginPath();
+        targetCtx.moveTo(0, 0);
+        targetCtx.lineTo(0, 21);
+        targetCtx.lineTo(5.5, 16);
+        targetCtx.lineTo(10, 24);
+        targetCtx.lineTo(13.2, 22.4);
+        targetCtx.lineTo(8.8, 14.5);
+        targetCtx.lineTo(15.5, 14.2);
+        targetCtx.closePath();
+        targetCtx.fillStyle = '#0f172a';
+        targetCtx.strokeStyle = '#ffffff';
+        targetCtx.lineWidth = 2.0;
+        targetCtx.stroke();
+        targetCtx.fill();
+    }
+    targetCtx.restore();
+}
+
 function renderCleanAudienceFrame(targetCtx, targetW, targetH, dpr = 1) {
     if (!targetCtx || targetW <= 0 || targetH <= 0) return;
     targetCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1729,7 +1803,10 @@ function renderCleanAudienceFrame(targetCtx, targetW, targetH, dpr = 1) {
             targetCtx.scale(audZoom, audZoom);
             drawPaperBackground(targetCtx, pg);
             drawPageContentOnContext(targetCtx, pg.content || createEmptyPageContent(), pg, isAct, true);
-            if (isAct) drawLiveDragPreviewOnContext(targetCtx);
+            if (isAct) {
+                drawLiveDragPreviewOnContext(targetCtx);
+                drawAudienceTeacherCursor(targetCtx);
+            }
             targetCtx.restore();
         });
     } else {
@@ -1743,6 +1820,7 @@ function renderCleanAudienceFrame(targetCtx, targetW, targetH, dpr = 1) {
         drawPaperBackground(targetCtx, pg);
         drawPageContentOnContext(targetCtx, pg.content || createEmptyPageContent(), pg, true, true);
         drawLiveDragPreviewOnContext(targetCtx);
+        drawAudienceTeacherCursor(targetCtx);
         targetCtx.restore();
     }
 }
@@ -1757,25 +1835,30 @@ function syncAudienceAndRecordingFrames(force = false) {
     const now = (typeof performance !== 'undefined' && typeof performance.now === 'function')
         ? performance.now()
         : Date.now();
-    if (typeof isDrawing !== 'undefined' && isDrawing && !force && (now - lastAudienceSyncTime) < 32) {
+    if (!force && (now - lastAudienceSyncTime) < 28) {
         return;
     }
     lastAudienceSyncTime = now;
 
     if (hasAudience) {
         try {
-            const aDoc = audienceWindow.document;
-            const aCan = aDoc && aDoc.getElementById('audienceCanvas');
-            if (aCan) {
-                const aw = Math.max(320, audienceWindow.innerWidth || 1024);
-                const ah = Math.max(240, audienceWindow.innerHeight || 768);
-                const adpr = audienceWindow.devicePixelRatio || 1;
-                if (aCan.width !== Math.round(aw * adpr) || aCan.height !== Math.round(ah * adpr)) {
-                    aCan.width = Math.round(aw * adpr);
-                    aCan.height = Math.round(ah * adpr);
+            if (typeof audienceStreamCanvas !== 'undefined' && audienceStreamCanvas && typeof audienceStreamObj !== 'undefined' && audienceStreamObj) {
+                const sCtx = audienceStreamCanvas.getContext('2d');
+                if (sCtx) renderCleanAudienceFrame(sCtx, audienceStreamCanvas.width, audienceStreamCanvas.height, 1);
+            } else {
+                const aDoc = audienceWindow.document;
+                const aCan = aDoc && aDoc.getElementById('audienceCanvas');
+                if (aCan) {
+                    const aw = Math.max(320, audienceWindow.innerWidth || 1024);
+                    const ah = Math.max(240, audienceWindow.innerHeight || 768);
+                    const adpr = audienceWindow.devicePixelRatio || 1;
+                    if (aCan.width !== Math.round(aw * adpr) || aCan.height !== Math.round(ah * adpr)) {
+                        aCan.width = Math.round(aw * adpr);
+                        aCan.height = Math.round(ah * adpr);
+                    }
+                    const aCtx = aCan.getContext('2d');
+                    if (aCtx) renderCleanAudienceFrame(aCtx, aw, ah, adpr);
                 }
-                const aCtx = aCan.getContext('2d');
-                if (aCtx) renderCleanAudienceFrame(aCtx, aw, ah, adpr);
             }
         } catch (e) {}
     }
