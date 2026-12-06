@@ -10,10 +10,10 @@ let activePenStyle = 'ballpoint';
 let penSmoothing = 0.50;
 let penOpacity = 1.0;
 const APP_CURRENT_VERSION = {
-    version: '15.19.1',
-    versionCode: 43,
+    version: '15.20.0',
+    versionCode: 44,
     releasedAt: '2026-12-07',
-    title: 'v15.19.1 — Sửa Ghép Chung Cạnh Dị Vòng (Furan, Pyrrol, Thiophen, Imidazol, Epoxit...) & 10 Tiện Ích Pro'
+    title: 'v15.20.0 — Công Thức Lewis & VSEPR Không Gian 3D, Chụp Vùng Chọn Khung, Kính Lúp & Laser Tùy Chỉnh Thời Gian'
 };
 const DEFAULT_FAVORITE_COLORS = ['#111827', '#0ea5e9', '#fb7185', '#10b981', '#fbbf24'];
 const DEFAULT_HIGHLIGHTER_COLORS = ['#fef08a', '#86efac', '#f9a8d4', '#7dd3fc', '#fdba74'];

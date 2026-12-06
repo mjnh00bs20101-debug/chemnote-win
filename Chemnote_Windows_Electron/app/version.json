@@ -1,10 +1,11 @@
 {
-  "version": "15.19.1",
-  "versionCode": 43,
+  "version": "15.20.0",
+  "versionCode": 44,
   "releasedAt": "2026-12-07",
-  "title": "v15.19.1 — Sửa Chuẩn Ghép Chung Cạnh Dị Vòng (O, N, NH, S) & Bộ 10 Tiện Ích Pro",
+  "title": "v15.20.0 — Lewis & VSEPR Không Gian 3D, Chụp Vùng Chọn Khung, Kính Lúp & Bút Laser Tùy Chỉnh Thời Gian",
   "highlights": [
-    "Sửa triệt để lỗi mất dị tố (O, N, NH, S) khi ghép chung cạnh hoặc gắn đỉnh các dị vòng (Furan, Pyrrol, Thiophen, Imidazol, Pyrazol, Oxazol, Thiazol, Epoxit, Pyrimidin, Pyrazin, Morpholin...): tự xoay đỉnh dị tố ra ngoài cạnh chung và căn đúng liên kết đôi vòng thơm",
-    "Trọn bộ 10 tiện ích Pro: Kính lúp Zoom Box, Bút Laser, Menu chuột phải, Ghost Ring Preview, Copy PNG trong suốt 3×, Nắn đẹp 120°, Auto-Subscript, Dán nhãn CTPT·M·k, Zen Mode & Xuất PDF A4"
+    "Thêm Công thức Lewis & Hình học Không gian VSEPR 3D (hơn 20 phân tử/ion chuẩn + nhập tùy ý): hiển thị cặp e tự do, lai hóa, góc liên kết, nét đậm/đứt 3D và chèn thẳng sơ đồ ra trang vở",
+    "Tích hợp thẳng nút 🔍 Kính Lúp Viết Chữ & 📸 Chụp Vùng (kéo chọn khung để Copy PNG trong suốt hoặc Lưu ảnh) lên thanh Tools chính",
+    "Bút Laser có sẵn nay hỗ trợ chỉnh thời gian tự tan (1s / 2.5s / 5s / 10s / Giữ nét); chạm 2 lần vào màn hình tự động nắn đẹp công thức 120°"
   ]
 }

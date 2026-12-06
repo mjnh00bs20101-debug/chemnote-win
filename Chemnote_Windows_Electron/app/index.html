@@ -42,7 +42,8 @@
 
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0">
             <div id="pcTopQuickRefBar" class="pc-top-quick-ref-bar hidden">
-                <button onclick="openChemProToolsModal()" class="pc-top-ref-btn" style="border-color:rgba(16,185,129,0.55);color:#6ee7b7;" title="10 Tiện ích Pro: Copy PNG trong suốt, Nắn đẹp, Kính lúp viết chữ, Bút Laser, Zen Mode, Xuất PDF, Mẫu Hóa...">⚡ Tiện ích Pro</button>
+                <button onclick="openLewisVseprModal()" class="pc-top-ref-btn" style="border-color:rgba(56,189,248,0.6);color:#7dd3fc;" title="Vẽ Công thức Lewis & Hình học Không gian VSEPR 3D">⚛️ Lewis &amp; VSEPR</button>
+                <button onclick="openChemProToolsModal()" class="pc-top-ref-btn" style="border-color:rgba(16,185,129,0.55);color:#6ee7b7;" title="Tiện ích Pro: Auto-Subscript, Dán nhãn CTPT·M·k, Mẫu sơ đồ Hóa, Xuất PDF A4">⚡ Tiện ích Pro</button>
                 <button onclick="openChemAssistantModal('balance')" class="pc-top-ref-btn" title="Cân bằng phương trình, phân tích công thức, SMILES">Trợ lý Hóa</button>
                 <button onclick="openInsertTableModal()" class="pc-top-ref-btn" title="Chèn bảng, thẻ ghi chú, băng che">Bảng &amp; Thẻ</button>
                 <button onclick="openNameReactionsHubModal()" class="pc-top-ref-btn" title="Tra cứu 185 Name Reactions">185 Phản ứng</button>
@@ -116,8 +117,14 @@
             <button data-navy-item="pen_image" onclick="handleImageToolBtnClick(event)" id="sp-image" class="gn-main-tool" title="Gắn & Quản lý Ảnh trên trang">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2.5"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="m21 15-5-5L5 21"/></svg>
             </button>
-            <button data-navy-item="pen_laser" onclick="selectPillPenMode('laser', event)" id="sp-laser" class="gn-main-tool" title="Bút Laser thuyết trình (Giữ nét tới khi đổi bút)">
+            <button data-navy-item="pen_laser" onclick="handleLaserToolWithFade(event)" id="sp-laser" class="gn-main-tool" title="Bút Laser thuyết trình (Tự tan theo thời gian — bấm lại để chỉnh 1s–10s / Giữ nét)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 4V2M15 16v-2M8 9h2M20 9h2M3 21l9-9"/></svg>
+            </button>
+            <button data-navy-item="zoom_box" id="nt-item-zoom_box" onclick="toggleZoomBoxFromToolbar()" class="gn-main-tool" title="Kính Lúp Viết Chữ Nhỏ (Zoom Box tự trượt ngang chuẩn GoodNotes)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+            </button>
+            <button data-navy-item="region_capture" id="nt-item-region_capture" onclick="startRegionCaptureMode()" class="gn-main-tool" title="Chụp vùng màn hình (Kéo chọn khung để Copy PNG trong suốt / Lưu ảnh)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V5a1 1 0 0 1 1-1h3M20 8V5a1 1 0 0 0-1-1h-3M4 16v3a1 1 0 0 0 1 1h3M20 16v3a1 1 0 0 1-1 1h-3"/><rect x="8" y="8" width="8" height="8" rx="1.5" stroke-dasharray="2 2"/></svg>
             </button>
 
             <button data-navy-item="add_page" id="nt-item-add_page" onclick="addNewPageToActiveNotebook()" class="gn-main-tool" title="Thêm trang giấy mới">
@@ -200,9 +207,12 @@
                 <button onclick="closeAllPopovers(); toggleReadMode();" id="readModeBtn" class="settings-menu-row justify-center px-1.5" title="Chế độ đọc (M)">Đọc</button>
                 <button onclick="closeAllPopovers(); toggleAppFullscreen();" id="fullscreenToggleBtn" class="settings-menu-row justify-center px-1.5" title="Toàn màn hình">Toàn màn</button>
             </div>
+            <button onclick="closeAllPopovers(); openLewisVseprModal();" id="settingsLewisVseprBtn" class="settings-menu-row">
+                <span>⚛️ Công thức Lewis &amp; VSEPR Không Gian</span>
+                <span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-bold">Mới</span>
+            </button>
             <button onclick="closeAllPopovers(); openChemProToolsModal();" id="settingsChemProToolsBtn" class="settings-menu-row">
-                <span>⚡ Bộ Tiện Ích Pro (Zoom Box, Laser, PNG, PDF...)</span>
-                <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">Mới</span>
+                <span>⚡ Bộ Tiện Ích Pro (Auto-Subscript, CTPT·M·k, Mẫu Hóa, PDF...)</span>
             </button>
             <button onclick="closeAllPopovers(); openChemAssistantModal('balance');" id="settingsChemAssistantBtn" class="settings-menu-row">
                 <span>Trợ lý Hóa học</span>
@@ -1296,10 +1306,10 @@
                             <div class="text-[11px] text-slate-300 mt-0.5">Dành cho máy tính Windows 10 &amp; 11 (64-bit). Đã tích hợp tính năng tự động cập nhật và chạy mượt mà không cần mạng.</div>
                         </div>
                         <div class="flex items-center gap-2 flex-wrap">
-                            <a href="https://github.com/mjnh00bs20101-debug/chemnote-win/releases/download/v15.19.1/ChemNote-Setup-15.19.1-win-x64.exe" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-[11px] shadow-md flex items-center gap-1 transition">
+                            <a href="https://github.com/mjnh00bs20101-debug/chemnote-win/releases/download/v15.20.0/ChemNote-Setup-15.20.0-win-x64.exe" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-[11px] shadow-md flex items-center gap-1 transition">
                                 <span>⬇ Tải Bản Setup (.exe)</span>
                             </a>
-                            <a href="https://github.com/mjnh00bs20101-debug/chemnote-win/releases/download/v15.19.1/ChemNote-Portable-15.19.1-win-x64.exe" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-[11px] flex items-center gap-1 transition">
+                            <a href="https://github.com/mjnh00bs20101-debug/chemnote-win/releases/download/v15.20.0/ChemNote-Portable-15.20.0-win-x64.exe" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-[11px] flex items-center gap-1 transition">
                                 <span>⚡ Bản Portable</span>
                             </a>
                             <a href="https://github.com/mjnh00bs20101-debug/chemnote-win/releases/latest" target="_blank" rel="noopener noreferrer" class="px-2 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-300 font-bold text-[11px] transition" title="Xem trên GitHub Releases">
@@ -1781,7 +1791,7 @@
                     </div>
                     <div>
                         <div class="font-extrabold text-sm" style="color:var(--text-main);">Tải ChemNote Cho Windows</div>
-                        <div class="text-[11px]" style="color:var(--text-muted);">Phiên bản v15.19.1 chính thức · Tự động cập nhật &amp; Chạy offline</div>
+                        <div class="text-[11px]" style="color:var(--text-muted);">Phiên bản v15.20.0 chính thức · Tự động cập nhật &amp; Chạy offline</div>
                     </div>
                 </div>
                 <button onclick="closeWindowsDownloadModal()" class="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold hover:opacity-80" style="background:rgba(148,163,184,0.16);color:var(--text-main);" title="Đóng (Esc)">✕</button>
@@ -1790,7 +1800,7 @@
                 <!-- THÔNG TIN PHIÊN BẢN -->
                 <div class="p-3 rounded-xl bg-sky-500/10 border border-sky-400/30 flex items-center justify-between gap-2 flex-wrap">
                     <div>
-                        <div class="font-extrabold text-[12px] text-sky-300">ChemNote Desktop v15.19.1 (Windows 64-bit)</div>
+                        <div class="font-extrabold text-[12px] text-sky-300">ChemNote Desktop v15.20.0 (Windows 64-bit)</div>
                         <div class="text-[11px] text-slate-300">Tương thích hoàn toàn Windows 10, Windows 11</div>
                     </div>
                     <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-extrabold text-[10.5px]">✓ Miễn phí 100%</span>
@@ -1809,9 +1819,9 @@
                             </div>
                             <span class="text-[10px] text-slate-400 font-bold shrink-0">~104 MB</span>
                         </div>
-                        <a href="https://github.com/mjnh00bs20101-debug/chemnote-win/releases/download/v15.19.1/ChemNote-Setup-15.19.1-win-x64.exe" target="_blank" rel="noopener noreferrer" class="w-full h-10 px-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs flex items-center justify-center gap-2 shadow-lg transition">
+                        <a href="https://github.com/mjnh00bs20101-debug/chemnote-win/releases/download/v15.20.0/ChemNote-Setup-15.20.0-win-x64.exe" target="_blank" rel="noopener noreferrer" class="w-full h-10 px-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs flex items-center justify-center gap-2 shadow-lg transition">
                             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                            <span>Tải Ngay ChemNote-Setup-15.19.1-win-x64.exe</span>
+                            <span>Tải Ngay ChemNote-Setup-15.20.0-win-x64.exe</span>
                         </a>
                     </div>
 
@@ -1824,9 +1834,9 @@
                             </div>
                             <span class="text-[10px] text-slate-400 font-bold shrink-0">~104 MB</span>
                         </div>
-                        <a href="https://github.com/mjnh00bs20101-debug/chemnote-win/releases/download/v15.19.1/ChemNote-Portable-15.19.1-win-x64.exe" target="_blank" rel="noopener noreferrer" class="w-full h-9 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-bold text-xs flex items-center justify-center gap-2 transition">
+                        <a href="https://github.com/mjnh00bs20101-debug/chemnote-win/releases/download/v15.20.0/ChemNote-Portable-15.20.0-win-x64.exe" target="_blank" rel="noopener noreferrer" class="w-full h-9 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-bold text-xs flex items-center justify-center gap-2 transition">
                             <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                            <span>Tải ChemNote-Portable-15.19.1-win-x64.exe</span>
+                            <span>Tải ChemNote-Portable-15.20.0-win-x64.exe</span>
                         </a>
                     </div>
                 </div>

@@ -1498,41 +1498,34 @@
 
 
 /* ============================================================================
- * CHEMNOTE PRO POWER SUITE (v15.19.0) — ALL 10 CONVENIENCE FEATURES
- * 1. Smart Right-Click Context Menu on Atoms / Bonds / Canvas
- * 2. Ghost Ring Preview (ChemDraw-style hover snap & fusion indicator)
- * 3. 1-Click 3x Transparent PNG Clipboard Copy (Ctrl+Shift+C)
- * 4. Clean Up Structure (ChemDraw-style bond length & 120° angle normalizer)
- * 5. Zen Fullscreen Mode (Alt+Z) + Multi-Page A4 PDF Notebook Export
- * 6. GoodNotes-Style Magnified Zoom Box (with auto-advance!)
- * 7. Smart Auto-Subscript Chemistry Text Formatter
- * 8. Auto-Stamp Molecular Formula + Molar Mass (M) + Degree of Unsaturation (k)
- * 9. Presentation Laser Pointer (auto-fading glowing trail)
- * 10. 1-Click Chemistry Templates (Reaction Chain, Ion ID Table, Mechanism Box)
+ * CHEMNOTE PRO POWER SUITE (v15.20.0)
+ * - Toolbar Zoom Box (GoodNotes magnified writing)
+ * - Built-in Laser Pointer customizable fade duration (1s / 2.5s / 5s / 10s / Hold)
+ * - Region Screenshot / Crop Capture Tool (Copy transparent PNG / Save white PNG)
+ * - Double-Tap / Double-Click Auto Clean Up Structure (120° / BOND_LENGTH)
+ * - Smart Right-Click Context Menu on Atoms / Bonds / Canvas
+ * - Ghost Ring Preview (ChemDraw-style hover snap & fusion indicator)
+ * - Auto-Subscript Chemistry Text Formatter + Formula/M/k Labeler + Templates + PDF
+ * - Interactive Lewis Structure & VSEPR 3D Molecular Geometry Studio + Stamp to Page
  * ============================================================================ */
 (function initChemNoteProPowerSuite() {
     'use strict';
+
+    window.chemLaserFadeMs = 2500;
 
     const ATOM_WEIGHTS = {
         H: 1.008, C: 12.011, N: 14.007, O: 15.999, F: 18.998, P: 30.974,
         S: 32.06, Cl: 35.45, Br: 79.904, I: 126.904, Na: 22.99, K: 39.098,
         Mg: 24.305, Ca: 40.078, Al: 26.982, Fe: 55.845, Cu: 63.546, Zn: 65.38,
-        Si: 28.085, B: 10.81, Li: 6.94, Ag: 107.868, Ba: 137.327
+        Si: 28.085, B: 10.81, Li: 6.94, Ag: 107.868, Ba: 137.327, Xe: 131.293
     };
     const DEFAULT_VALENCE = { C: 4, N: 3, O: 2, S: 2, P: 3, F: 1, Cl: 1, Br: 1, I: 1, B: 3, Si: 4, H: 1 };
     const SUB_MAP = { '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉' };
     const SUP_MAP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '+': '⁺', '-': '⁻' };
 
-    function toSub(str) {
-        return String(str).replace(/[0-9]/g, ch => SUB_MAP[ch] || ch);
-    }
-    function toSup(str) {
-        return String(str).replace(/[0-9+-]/g, ch => SUP_MAP[ch] || ch);
-    }
-
-    function notify(msg) {
-        if (typeof showGestureToast === 'function') showGestureToast(msg);
-    }
+    function toSub(str) { return String(str).replace(/[0-9]/g, ch => SUB_MAP[ch] || ch); }
+    function toSup(str) { return String(str).replace(/[0-9+-]/g, ch => SUP_MAP[ch] || ch); }
+    function notify(msg) { if (typeof showGestureToast === 'function') showGestureToast(msg); }
 
     function getCanvasLocalWorld(clientX, clientY) {
         if (typeof screenToWorld !== 'function') return null;
@@ -1551,9 +1544,7 @@
         if (!Array.isArray(doc.textBoxes)) doc.textBoxes = [];
         const id = typeof genId === 'function' ? genId('txt') : ('txt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
         doc.textBoxes.push({
-            id,
-            x,
-            y,
+            id, x, y,
             text: String(text || ''),
             color: opts.color || (typeof penColor !== 'undefined' ? penColor : '#0f172a'),
             fontSize: opts.fontSize || 15,
@@ -1562,24 +1553,730 @@
         });
     }
 
-    // -------------------------------------------------------------------------
-    // FEATURE 7: SMART AUTO-SUBSCRIPT CHEMISTRY FORMATTER
-    // -------------------------------------------------------------------------
     function formatChemFormulaText(raw) {
         if (!raw) return '';
         let s = String(raw);
         s = s.replace(/<=>|<->/g, ' ⇌ ').replace(/->/g, ' → ').replace(/<-/g, ' ← ');
-        // Explicit caret superscripts: Cr2O7^2- , Fe^3+ , SO4^2-
         s = s.replace(/\^([0-9]*[+-])/g, (_, chg) => toSup(chg));
-        // Inline ion charges at end of token: Fe3+, Cu2+, OH-, Cl-, NH4+
         s = s.replace(/([A-Za-z\)])([2-9]?[+-])(?=\s|$|[,;.)])/g, (_, prev, chg) => prev + toSup(chg));
-        // Subscripts right after element symbols or closing parenthesis: H2SO4, Ca(OH)2, Fe2(SO4)3
         s = s.replace(/([A-Za-z\)])([0-9]+)/g, (_, prev, num) => prev + toSub(num));
         return s.replace(/\s{2,}/g, ' ').trim();
     }
 
     // -------------------------------------------------------------------------
-    // FEATURE 2: GHOST RING PREVIEW (HOVER SNAP & AUTO-FUSION INDICATOR)
+    // 1. INTEGRATED LASER FADE-TIME POPOVER (ATTACHED TO BUILT-IN #sp-laser)
+    // -------------------------------------------------------------------------
+    function hideLaserFadePopover() {
+        const p = document.getElementById('cnLaserFadePopover');
+        if (p) p.remove();
+    }
+
+    function showLaserFadePopover(anchorEl) {
+        hideLaserFadePopover();
+        const pop = document.createElement('div');
+        pop.id = 'cnLaserFadePopover';
+        const rect = anchorEl ? anchorEl.getBoundingClientRect() : { left: 260, bottom: 64 };
+        pop.style.left = Math.min(window.innerWidth - 310, Math.max(8, rect.left - 80)) + 'px';
+        pop.style.top = (rect.bottom + 8) + 'px';
+
+        const lbl = document.createElement('span');
+        lbl.textContent = '⏱ Tự tan:';
+        lbl.style.cssText = 'font-size:11px;font-weight:800;color:#fda4af;margin-right:3px;white-space:nowrap;';
+        pop.appendChild(lbl);
+
+        const opts = [
+            { ms: 1000, txt: '1s' },
+            { ms: 2500, txt: '2.5s' },
+            { ms: 5000, txt: '5s' },
+            { ms: 10000, txt: '10s' },
+            { ms: 0, txt: 'Giữ nét' }
+        ];
+        opts.forEach(o => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'cn-laser-pill' + (window.chemLaserFadeMs === o.ms ? ' active' : '');
+            b.textContent = o.txt;
+            b.onclick = (e) => {
+                e.stopPropagation();
+                window.chemLaserFadeMs = o.ms;
+                pop.querySelectorAll('.cn-laser-pill').forEach(x => x.classList.remove('active'));
+                b.classList.add('active');
+                notify(o.ms > 0 ? `🔴 Bút Laser: tự biến mất sau ${o.txt}` : '🔴 Bút Laser: Giữ nét cho tới khi đổi bút');
+                setTimeout(hideLaserFadePopover, 260);
+            };
+            pop.appendChild(b);
+        });
+        document.body.appendChild(pop);
+    }
+
+    function handleLaserToolWithFade(ev) {
+        const wasLaser = window.unifiedTool === 'pen_laser';
+        if (typeof selectPillPenMode === 'function') selectPillPenMode('laser', ev);
+        const btn = document.getElementById('sp-laser');
+        if (wasLaser) {
+            if (document.getElementById('cnLaserFadePopover')) hideLaserFadePopover();
+            else showLaserFadePopover(btn);
+        } else {
+            showLaserFadePopover(btn);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. REGION SCREENSHOT / CROP CAPTURE TOOL (TOOLBAR BUTTON 📸)
+    // -------------------------------------------------------------------------
+    function cancelRegionCapture() {
+        document.getElementById('cnRegionOverlay')?.remove();
+        document.getElementById('cnRegionBox')?.remove();
+        document.getElementById('cnRegionActionBar')?.remove();
+        document.getElementById('nt-item-region_capture')?.classList.remove('active');
+    }
+
+    function captureWorldRectToPNG(rectWorld, transparentBg, downloadOnly) {
+        const nb = typeof getActiveNotebook === 'function' ? getActiveNotebook() : null;
+        const pg = nb && nb.pages ? nb.pages[nb.activePageIndex || 0] : null;
+        const doc = typeof getDocState === 'function' ? getDocState() : null;
+        if (!doc || rectWorld.w < 8 || rectWorld.h < 8) return;
+
+        const scale = 3;
+        const off = document.createElement('canvas');
+        off.width = Math.min(3600, Math.max(24, Math.round(rectWorld.w * scale)));
+        off.height = Math.min(3600, Math.max(24, Math.round(rectWorld.h * scale)));
+        const octx = off.getContext('2d');
+        octx.scale(scale, scale);
+        octx.translate(-rectWorld.x, -rectWorld.y);
+
+        if (!transparentBg) {
+            if (pg && typeof drawPaperBackground === 'function') drawPaperBackground(octx, pg);
+            else { octx.fillStyle = '#ffffff'; octx.fillRect(rectWorld.x, rectWorld.y, rectWorld.w, rectWorld.h); }
+        }
+        const cfg = pg && typeof getPagePaperConfig === 'function' ? getPagePaperConfig(pg) : { isDark: false };
+        if (typeof drawPageContent === 'function') {
+            drawPageContent(octx, doc, !transparentBg && !!cfg.isDark);
+        } else {
+            (doc.inkStrokes || []).forEach(st => { if (typeof drawSmoothInkStroke === 'function') drawSmoothInkStroke(octx, st, false); });
+            if (typeof drawChemDocument === 'function') drawChemDocument(octx, doc);
+        }
+
+        off.toBlob(async (blob) => {
+            if (!blob) { notify('Không thể tạo ảnh vùng chụp!'); return; }
+            if (!downloadOnly) {
+                try {
+                    if (navigator.clipboard && typeof ClipboardItem !== 'undefined') {
+                        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+                        notify('📋 Đã copy ảnh vùng chụp (nét 3×)! Bấm Ctrl+V để dán vào Word / Slide / Zalo.');
+                        return;
+                    }
+                } catch (_) {}
+            }
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ChemNote_Capture_${Date.now()}.png`;
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 1500);
+            notify('💾 Đã lưu ảnh PNG vùng chụp về máy!');
+        }, 'image/png');
+    }
+
+    function startRegionCaptureMode() {
+        cancelRegionCapture();
+        document.getElementById('nt-item-region_capture')?.classList.add('active');
+        const overlay = document.createElement('div');
+        overlay.id = 'cnRegionOverlay';
+        const box = document.createElement('div');
+        box.id = 'cnRegionBox';
+        box.style.display = 'none';
+        document.body.appendChild(overlay);
+        document.body.appendChild(box);
+        notify('📸 Kéo chọn khung vùng muốn chụp trên trang vở (Esc để hủy)');
+
+        let dragging = false, sx = 0, sy = 0, ex = 0, ey = 0;
+        const updateBox = () => {
+            const x = Math.min(sx, ex), y = Math.min(sy, ey);
+            const w = Math.abs(ex - sx), h = Math.abs(ey - sy);
+            box.style.display = 'block';
+            box.style.left = x + 'px';
+            box.style.top = y + 'px';
+            box.style.width = w + 'px';
+            box.style.height = h + 'px';
+        };
+        overlay.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            document.getElementById('cnRegionActionBar')?.remove();
+            dragging = true;
+            sx = ex = e.clientX;
+            sy = ey = e.clientY;
+            updateBox();
+        });
+        overlay.addEventListener('pointermove', (e) => {
+            if (!dragging) return;
+            ex = e.clientX; ey = e.clientY;
+            updateBox();
+        });
+        overlay.addEventListener('pointerup', () => {
+            if (!dragging) return;
+            dragging = false;
+            const x1 = Math.min(sx, ex), y1 = Math.min(sy, ey);
+            const x2 = Math.max(sx, ex), y2 = Math.max(sy, ey);
+            if ((x2 - x1) < 12 || (y2 - y1) < 12) { cancelRegionCapture(); return; }
+
+            const p1 = getCanvasLocalWorld(x1, y1);
+            const p2 = getCanvasLocalWorld(x2, y2);
+            if (!p1 || !p2) { cancelRegionCapture(); return; }
+            const rectW = {
+                x: Math.min(p1.x, p2.x),
+                y: Math.min(p1.y, p2.y),
+                w: Math.abs(p2.x - p1.x),
+                h: Math.abs(p2.y - p1.y)
+            };
+
+            const bar = document.createElement('div');
+            bar.id = 'cnRegionActionBar';
+            bar.style.left = Math.min(window.innerWidth - 320, Math.max(10, x1)) + 'px';
+            bar.style.top = Math.min(window.innerHeight - 58, y2 + 10) + 'px';
+            bar.innerHTML = `
+                <button type="button" id="cnCapCopyTrans" class="cn-ctx-chip" style="padding:6px 10px;background:#10b981;color:#020617;border-color:#34d399;">📋 Copy PNG (Trong suốt)</button>
+                <button type="button" id="cnCapSaveWhite" class="cn-ctx-chip" style="padding:6px 10px;background:#0284c7;color:#fff;">💾 Lưu PNG (Có nền)</button>
+                <button type="button" id="cnCapCancel" class="cn-ctx-chip" style="padding:6px 9px;background:rgba(244,63,94,0.28);color:#fda4af;">✕</button>
+            `;
+            document.body.appendChild(bar);
+            document.getElementById('cnCapCopyTrans').onclick = () => { captureWorldRectToPNG(rectW, true, false); cancelRegionCapture(); };
+            document.getElementById('cnCapSaveWhite').onclick = () => { captureWorldRectToPNG(rectW, false, true); cancelRegionCapture(); };
+            document.getElementById('cnCapCancel').onclick = cancelRegionCapture;
+        });
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. GOODNOTES ZOOM BOX (DIRECTLY INTEGRATED INTO MAIN TOOLBAR 🔍)
+    // -------------------------------------------------------------------------
+    const zoomBoxState = { open: false, wx: 90, wy: 140, ww: 270, wh: 82, drawing: false, stroke: null };
+
+    function redrawZoomBoxCanvas() {
+        if (!zoomBoxState.open) return;
+        const zc = document.getElementById('cnZoomBoxCanvas');
+        if (!zc) return;
+        const rect = zc.getBoundingClientRect();
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const w = Math.max(300, Math.round(rect.width));
+        const h = Math.max(150, Math.round(rect.height));
+        if (zc.width !== Math.round(w * dpr) || zc.height !== Math.round(h * dpr)) {
+            zc.width = Math.round(w * dpr);
+            zc.height = Math.round(h * dpr);
+        }
+        const zctx = zc.getContext('2d');
+        zctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        zctx.fillStyle = '#ffffff';
+        zctx.fillRect(0, 0, w, h);
+        zctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+        zctx.lineWidth = 1;
+        for (let gy = 36; gy < h; gy += 36) { zctx.beginPath(); zctx.moveTo(0, gy); zctx.lineTo(w, gy); zctx.stroke(); }
+        zctx.fillStyle = 'rgba(14, 165, 233, 0.10)';
+        zctx.fillRect(w * 0.80, 0, w * 0.20, h);
+        zctx.strokeStyle = 'rgba(14, 165, 233, 0.45)';
+        zctx.setLineDash([5, 4]);
+        zctx.beginPath(); zctx.moveTo(w * 0.80, 0); zctx.lineTo(w * 0.80, h); zctx.stroke();
+        zctx.setLineDash([]);
+
+        const scale = Math.min(w / zoomBoxState.ww, h / zoomBoxState.wh);
+        const doc = typeof getDocState === 'function' ? getDocState() : null;
+        if (doc && typeof drawSmoothInkStroke === 'function') {
+            zctx.save();
+            zctx.scale(scale, scale);
+            zctx.translate(-zoomBoxState.wx, -zoomBoxState.wy);
+            (doc.inkStrokes || []).forEach(st => drawSmoothInkStroke(zctx, st, false));
+            if (zoomBoxState.stroke) drawSmoothInkStroke(zctx, zoomBoxState.stroke, false);
+            zctx.restore();
+        }
+    }
+
+    function openZoomBox() {
+        zoomBoxState.open = true;
+        document.getElementById('nt-item-zoom_box')?.classList.add('active');
+        let dock = document.getElementById('cnZoomBoxDock');
+        if (!dock) {
+            dock = document.createElement('div');
+            dock.id = 'cnZoomBoxDock';
+            dock.innerHTML = `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+                    <div style="font-size:12px;font-weight:900;color:#38bdf8;">🔍 Kính Lúp Viết Chữ Nhỏ (Tự trượt sang phải)</div>
+                    <div style="display:flex;align-items:center;gap:5px;">
+                        <button type="button" id="cnZbLeft" class="cn-ctx-chip" style="padding:4px 9px;">◀ Lùi</button>
+                        <button type="button" id="cnZbRight" class="cn-ctx-chip" style="padding:4px 9px;">Tiến ▶</button>
+                        <button type="button" id="cnZbNewLine" class="cn-ctx-chip" style="padding:4px 9px;background:#0284c7;color:#fff;">↵ Xuống dòng</button>
+                        <button type="button" id="cnZbClose" class="cn-ctx-chip" style="padding:4px 9px;background:rgba(244,63,94,0.28);color:#fda4af;">✕</button>
+                    </div>
+                </div>
+                <canvas id="cnZoomBoxCanvas"></canvas>
+            `;
+            document.body.appendChild(dock);
+            const moveBox = (dx, dy) => {
+                const maxW = (typeof A4_WIDTH === 'number' ? A4_WIDTH : 794) - zoomBoxState.ww - 20;
+                const maxH = (typeof A4_HEIGHT === 'number' ? A4_HEIGHT : 1123) - zoomBoxState.wh - 20;
+                zoomBoxState.wx = Math.max(20, Math.min(maxW, zoomBoxState.wx + dx));
+                zoomBoxState.wy = Math.max(20, Math.min(maxH, zoomBoxState.wy + dy));
+                redrawZoomBoxCanvas();
+                if (typeof renderAll === 'function') renderAll();
+            };
+            document.getElementById('cnZbLeft').onclick = () => moveBox(-140, 0);
+            document.getElementById('cnZbRight').onclick = () => moveBox(140, 0);
+            document.getElementById('cnZbNewLine').onclick = () => { zoomBoxState.wx = 60; moveBox(0, 56); };
+            document.getElementById('cnZbClose').onclick = closeZoomBox;
+
+            const zc = document.getElementById('cnZoomBoxCanvas');
+            const toPagePt = (ev) => {
+                const rect = zc.getBoundingClientRect();
+                const scale = Math.min(rect.width / zoomBoxState.ww, rect.height / zoomBoxState.wh);
+                return {
+                    x: zoomBoxState.wx + (ev.clientX - rect.left) / scale,
+                    y: zoomBoxState.wy + (ev.clientY - rect.top) / scale,
+                    p: (typeof ev.pressure === 'number' && ev.pressure > 0 && ev.pressure < 1) ? ev.pressure : 0.45,
+                    t: performance.now()
+                };
+            };
+            zc.addEventListener('pointerdown', (ev) => {
+                ev.preventDefault();
+                zc.setPointerCapture(ev.pointerId);
+                zoomBoxState.drawing = true;
+                const pt = toPagePt(ev);
+                zoomBoxState.stroke = {
+                    id: typeof genId === 'function' ? genId('ink') : ('ink_' + Date.now()),
+                    mode: 'ballpoint', penStyle: 'ballpoint',
+                    color: typeof penColor !== 'undefined' ? penColor : '#0f172a',
+                    width: typeof strokeWidth === 'number' ? strokeWidth : 2.4,
+                    opacity: 1, points: [{ x: pt.x, y: pt.y, p: pt.p, t: 0 }], _startTs: pt.t
+                };
+                redrawZoomBoxCanvas();
+            });
+            zc.addEventListener('pointermove', (ev) => {
+                if (!zoomBoxState.drawing || !zoomBoxState.stroke) return;
+                const pt = toPagePt(ev);
+                const pts = zoomBoxState.stroke.points;
+                const prev = pts[pts.length - 1];
+                const fx = prev.x + (pt.x - prev.x) * 0.40;
+                const fy = prev.y + (pt.y - prev.y) * 0.40;
+                if (Math.hypot(fx - prev.x, fy - prev.y) >= 1.2) {
+                    pts.push({ x: fx, y: fy, p: pt.p, t: Math.max(0.5, pt.t - zoomBoxState.stroke._startTs) });
+                    redrawZoomBoxCanvas();
+                }
+            });
+            const finishZoomStroke = () => {
+                if (!zoomBoxState.drawing || !zoomBoxState.stroke) return;
+                zoomBoxState.drawing = false;
+                const st = zoomBoxState.stroke;
+                zoomBoxState.stroke = null;
+                delete st._startTs;
+                const doc = typeof getDocState === 'function' ? getDocState() : null;
+                if (doc && st.points.length >= 1) {
+                    if (typeof saveHistorySnapshot === 'function') saveHistorySnapshot();
+                    if (!Array.isArray(doc.inkStrokes)) doc.inkStrokes = [];
+                    doc.inkStrokes.push(st);
+                    if (typeof persistLibrary === 'function') persistLibrary();
+                    if (typeof renderAll === 'function') renderAll();
+                    const lastX = st.points[st.points.length - 1].x;
+                    if (lastX >= zoomBoxState.wx + zoomBoxState.ww * 0.78) {
+                        const maxW = (typeof A4_WIDTH === 'number' ? A4_WIDTH : 794) - zoomBoxState.ww - 20;
+                        if (zoomBoxState.wx + 165 > maxW) {
+                            zoomBoxState.wx = 60;
+                            zoomBoxState.wy = Math.min((typeof A4_HEIGHT === 'number' ? A4_HEIGHT : 1123) - 110, zoomBoxState.wy + 56);
+                        } else {
+                            zoomBoxState.wx += 165;
+                        }
+                        if (typeof renderAll === 'function') renderAll();
+                    }
+                }
+                redrawZoomBoxCanvas();
+            };
+            zc.addEventListener('pointerup', finishZoomStroke);
+            zc.addEventListener('pointercancel', finishZoomStroke);
+        }
+        dock.classList.remove('hidden');
+        redrawZoomBoxCanvas();
+        if (typeof renderAll === 'function') renderAll();
+    }
+
+    function closeZoomBox() {
+        zoomBoxState.open = false;
+        document.getElementById('nt-item-zoom_box')?.classList.remove('active');
+        document.getElementById('cnZoomBoxDock')?.classList.add('hidden');
+        if (typeof renderAll === 'function') renderAll();
+    }
+
+    function toggleZoomBoxFromToolbar() {
+        if (zoomBoxState.open) closeZoomBox();
+        else openZoomBox();
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. DOUBLE-TAP / DOUBLE-CLICK AUTO CLEAN UP STRUCTURE
+    // -------------------------------------------------------------------------
+    function cleanUpChemStructure() {
+        const doc = typeof getDocState === 'function' ? getDocState() : null;
+        if (!doc || !Array.isArray(doc.atoms) || doc.atoms.length < 2 || !Array.isArray(doc.bonds) || !doc.bonds.length) return false;
+        if (typeof saveHistorySnapshot === 'function') saveHistorySnapshot();
+        const L = (typeof BOND_LENGTH === 'number' && BOND_LENGTH > 0) ? BOND_LENGTH : 44;
+        const atomMap = new Map(doc.atoms.map(a => [a.id, a]));
+        const adj = new Map();
+        doc.atoms.forEach(a => adj.set(a.id, []));
+        doc.bonds.forEach(b => {
+            if (adj.has(b.a1) && adj.has(b.a2)) {
+                adj.get(b.a1).push(b.a2);
+                adj.get(b.a2).push(b.a1);
+            }
+        });
+        const visited = new Set();
+        const stepAng = Math.PI / 6;
+        for (const startAtom of doc.atoms) {
+            if (visited.has(startAtom.id)) continue;
+            const queue = [startAtom.id];
+            visited.add(startAtom.id);
+            while (queue.length) {
+                const curId = queue.shift();
+                const cur = atomMap.get(curId);
+                for (const nxtId of (adj.get(curId) || [])) {
+                    if (visited.has(nxtId)) continue;
+                    visited.add(nxtId);
+                    const nxt = atomMap.get(nxtId);
+                    const rawAng = Math.atan2(nxt.y - cur.y, nxt.x - cur.x);
+                    const snappedAng = Math.round(rawAng / stepAng) * stepAng;
+                    nxt.x = Number((cur.x + L * Math.cos(snappedAng)).toFixed(2));
+                    nxt.y = Number((cur.y + L * Math.sin(snappedAng)).toFixed(2));
+                    queue.push(nxtId);
+                }
+            }
+        }
+        if (typeof enforceAllValenceAndHydrogens === 'function') enforceAllValenceAndHydrogens(doc);
+        if (typeof persistLibrary === 'function') persistLibrary();
+        if (typeof renderAll === 'function') renderAll();
+        notify('✨ Đã tự động căn chỉnh đẹp công thức (góc chuẩn 120°/30°)!');
+        return true;
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. LEWIS STRUCTURE & VSEPR 3D MOLECULAR GEOMETRY STUDIO
+    // -------------------------------------------------------------------------
+    const VSEPR_GEOMETRIES = {
+        'AX2E0': { name: 'Đường thẳng (Linear)', hyb: 'sp', angle: '180°', polar: 'Không phân cực (nếu đối xứng)', bonds: [{ dx: -1, dy: 0, st: 'plain' }, { dx: 1, dy: 0, st: 'plain' }], lp: [] },
+        'AX3E0': { name: 'Tam giác phẳng (Trigonal Planar)', hyb: 'sp²', angle: '120°', polar: 'Không phân cực (nếu đối xứng)', bonds: [{ dx: 0, dy: -1, st: 'plain' }, { dx: -0.87, dy: 0.5, st: 'plain' }, { dx: 0.87, dy: 0.5, st: 'plain' }], lp: [] },
+        'AX2E1': { name: 'Góc / Chữ V (Bent)', hyb: 'sp²', angle: '~119°', polar: 'Phân cực', bonds: [{ dx: -0.85, dy: 0.52, st: 'plain' }, { dx: 0.85, dy: 0.52, st: 'plain' }], lp: [{ dx: 0, dy: -0.95 }] },
+        'AX4E0': { name: 'Tứ diện đều (Tetrahedral)', hyb: 'sp³', angle: '109.5°', polar: 'Không phân cực (nếu đối xứng)', bonds: [{ dx: 0, dy: -1, st: 'plain' }, { dx: -0.9, dy: 0.42, st: 'plain' }, { dx: 0.78, dy: 0.62, st: 'wedge' }, { dx: 0.56, dy: 0.16, st: 'dash' }], lp: [] },
+        'AX3E1': { name: 'Tháp tam giác (Trigonal Pyramidal)', hyb: 'sp³', angle: '~107°', polar: 'Phân cực', bonds: [{ dx: -0.88, dy: 0.46, st: 'plain' }, { dx: 0.82, dy: 0.55, st: 'wedge' }, { dx: 0.48, dy: 0.15, st: 'dash' }], lp: [{ dx: 0, dy: -0.95 }] },
+        'AX2E2': { name: 'Góc / Chữ V (Bent)', hyb: 'sp³', angle: '104.5°', polar: 'Phân cực mạnh', bonds: [{ dx: -0.80, dy: 0.60, st: 'plain' }, { dx: 0.80, dy: 0.60, st: 'wedge' }], lp: [{ dx: -0.45, dy: -0.88 }, { dx: 0.45, dy: -0.88 }] },
+        'AX5E0': { name: 'Lưỡng tháp tam giác (Trigonal Bipyramidal)', hyb: 'sp³d', angle: '90° & 120°', polar: 'Không phân cực (nếu đối xứng)', bonds: [{ dx: 0, dy: -1, st: 'plain' }, { dx: 0, dy: 1, st: 'plain' }, { dx: -0.95, dy: 0, st: 'plain' }, { dx: 0.82, dy: 0.30, st: 'wedge' }, { dx: 0.72, dy: -0.26, st: 'dash' }], lp: [] },
+        'AX4E1': { name: 'Bập bênh (Seesaw)', hyb: 'sp³d', angle: '<90° & <120°', polar: 'Phân cực', bonds: [{ dx: 0, dy: -0.96, st: 'plain' }, { dx: 0, dy: 0.96, st: 'plain' }, { dx: 0.86, dy: 0.34, st: 'wedge' }, { dx: 0.74, dy: -0.28, st: 'dash' }], lp: [{ dx: -0.92, dy: 0 }] },
+        'AX3E2': { name: 'Hình chữ T (T-Shaped)', hyb: 'sp³d', angle: '~87.5°', polar: 'Phân cực', bonds: [{ dx: 0, dy: -0.98, st: 'plain' }, { dx: 0, dy: 0.98, st: 'plain' }, { dx: 0.95, dy: 0, st: 'plain' }], lp: [{ dx: -0.82, dy: -0.45 }, { dx: -0.82, dy: 0.45 }] },
+        'AX2E3': { name: 'Đường thẳng (Linear)', hyb: 'sp³d', angle: '180°', polar: 'Không phân cực', bonds: [{ dx: 0, dy: -1, st: 'plain' }, { dx: 0, dy: 1, st: 'plain' }], lp: [{ dx: -0.92, dy: 0 }, { dx: 0.75, dy: 0.38 }, { dx: 0.75, dy: -0.38 }] },
+        'AX6E0': { name: 'Bát diện đều (Octahedral)', hyb: 'sp³d²', angle: '90°', polar: 'Không phân cực (nếu đối xứng)', bonds: [{ dx: 0, dy: -1, st: 'plain' }, { dx: 0, dy: 1, st: 'plain' }, { dx: -0.84, dy: 0.34, st: 'wedge' }, { dx: 0.84, dy: 0.34, st: 'wedge' }, { dx: -0.76, dy: -0.30, st: 'dash' }, { dx: 0.76, dy: -0.30, st: 'dash' }], lp: [] },
+        'AX5E1': { name: 'Tháp vuông (Square Pyramidal)', hyb: 'sp³d²', angle: '~84.8°', polar: 'Phân cực', bonds: [{ dx: 0, dy: -1, st: 'plain' }, { dx: -0.84, dy: 0.25, st: 'wedge' }, { dx: 0.84, dy: 0.25, st: 'wedge' }, { dx: -0.76, dy: -0.25, st: 'dash' }, { dx: 0.76, dy: -0.25, st: 'dash' }], lp: [{ dx: 0, dy: 0.95 }] },
+        'AX4E2': { name: 'Vuông phẳng (Square Planar)', hyb: 'sp³d²', angle: '90°', polar: 'Không phân cực', bonds: [{ dx: -0.84, dy: 0.32, st: 'wedge' }, { dx: 0.84, dy: 0.32, st: 'wedge' }, { dx: -0.76, dy: -0.32, st: 'dash' }, { dx: 0.76, dy: -0.32, st: 'dash' }], lp: [{ dx: 0, dy: -0.95 }, { dx: 0, dy: 0.95 }] }
+    };
+
+    const LEWIS_PRESETS = {
+        H2O: { label: 'H₂O', center: 'O', ligands: ['H', 'H'], orders: [1, 1], ax: 'AX2E2', charge: '', ligLP: [0, 0] },
+        NH3: { label: 'NH₃', center: 'N', ligands: ['H', 'H', 'H'], orders: [1, 1, 1], ax: 'AX3E1', charge: '', ligLP: [0, 0, 0] },
+        CH4: { label: 'CH₄', center: 'C', ligands: ['H', 'H', 'H', 'H'], orders: [1, 1, 1, 1], ax: 'AX4E0', charge: '', ligLP: [0, 0, 0, 0] },
+        CO2: { label: 'CO₂', center: 'C', ligands: ['O', 'O'], orders: [2, 2], ax: 'AX2E0', charge: '', ligLP: [2, 2] },
+        SO2: { label: 'SO₂', center: 'S', ligands: ['O', 'O'], orders: [2, 2], ax: 'AX2E1', charge: '', ligLP: [2, 2] },
+        SO3: { label: 'SO₃', center: 'S', ligands: ['O', 'O', 'O'], orders: [2, 2, 2], ax: 'AX3E0', charge: '', ligLP: [2, 2, 2] },
+        BF3: { label: 'BF₃', center: 'B', ligands: ['F', 'F', 'F'], orders: [1, 1, 1], ax: 'AX3E0', charge: '', ligLP: [3, 3, 3] },
+        HCHO: { label: 'HCHO', center: 'C', ligands: ['O', 'H', 'H'], orders: [2, 1, 1], ax: 'AX3E0', charge: '', ligLP: [2, 0, 0] },
+        HCN: { label: 'HCN', center: 'C', ligands: ['H', 'N'], orders: [1, 3], ax: 'AX2E0', charge: '', ligLP: [0, 1] },
+        NH4: { label: 'NH₄⁺', center: 'N', ligands: ['H', 'H', 'H', 'H'], orders: [1, 1, 1, 1], ax: 'AX4E0', charge: '+', ligLP: [0, 0, 0, 0] },
+        H3O: { label: 'H₃O⁺', center: 'O', ligands: ['H', 'H', 'H'], orders: [1, 1, 1], ax: 'AX3E1', charge: '+', ligLP: [0, 0, 0] },
+        NO3: { label: 'NO₃⁻', center: 'N', ligands: ['O', 'O', 'O'], orders: [2, 1, 1], ax: 'AX3E0', charge: '−', ligLP: [2, 3, 3] },
+        CO3: { label: 'CO₃²⁻', center: 'C', ligands: ['O', 'O', 'O'], orders: [2, 1, 1], ax: 'AX3E0', charge: '2−', ligLP: [2, 3, 3] },
+        SO4: { label: 'SO₄²⁻', center: 'S', ligands: ['O', 'O', 'O', 'O'], orders: [2, 2, 1, 1], ax: 'AX4E0', charge: '2−', ligLP: [2, 2, 3, 3] },
+        PCL5: { label: 'PCl₅', center: 'P', ligands: ['Cl', 'Cl', 'Cl', 'Cl', 'Cl'], orders: [1, 1, 1, 1, 1], ax: 'AX5E0', charge: '', ligLP: [3, 3, 3, 3, 3] },
+        SF4: { label: 'SF₄', center: 'S', ligands: ['F', 'F', 'F', 'F'], orders: [1, 1, 1, 1], ax: 'AX4E1', charge: '', ligLP: [3, 3, 3, 3] },
+        CLF3: { label: 'ClF₃', center: 'Cl', ligands: ['F', 'F', 'F'], orders: [1, 1, 1], ax: 'AX3E2', charge: '', ligLP: [3, 3, 3] },
+        XEF2: { label: 'XeF₂', center: 'Xe', ligands: ['F', 'F'], orders: [1, 1], ax: 'AX2E3', charge: '', ligLP: [3, 3] },
+        SF6: { label: 'SF₆', center: 'S', ligands: ['F', 'F', 'F', 'F', 'F', 'F'], orders: [1, 1, 1, 1, 1, 1], ax: 'AX6E0', charge: '', ligLP: [3, 3, 3, 3, 3, 3] },
+        BRF5: { label: 'BrF₅', center: 'Br', ligands: ['F', 'F', 'F', 'F', 'F'], orders: [1, 1, 1, 1, 1], ax: 'AX5E1', charge: '', ligLP: [3, 3, 3, 3, 3] },
+        XEF4: { label: 'XeF₄', center: 'Xe', ligands: ['F', 'F', 'F', 'F'], orders: [1, 1, 1, 1], ax: 'AX4E2', charge: '', ligLP: [3, 3, 3, 3] }
+    };
+
+    function resolveLewisVseprSpec(input) {
+        const clean = String(input || '').trim().replace(/\s+/g, '').replace(/[₀-₉]/g, c => '0123456789'['₀₁₂₃₄₅₆₇₈₉'.indexOf(c)]);
+        const key = clean.replace(/[+\-^²³⁺⁻]/g, '').toUpperCase();
+        if (LEWIS_PRESETS[key]) return LEWIS_PRESETS[key];
+        // Parse custom AXmEn like AX4E1 or AX3E2
+        const mAx = /^AX([2-6])E([0-3])$/i.exec(key);
+        if (mAx) {
+            const ax = `AX${mAx[1]}E${mAx[2]}`;
+            const m = Number(mAx[1]);
+            return { label: ax, center: 'A', ligands: Array(m).fill('X'), orders: Array(m).fill(1), ax, charge: '', ligLP: Array(m).fill(0) };
+        }
+        return LEWIS_PRESETS.H2O;
+    }
+
+    function drawLewisAndVseprCanvas(canvas, spec) {
+        const ctx = canvas.getContext('2d');
+        const W = canvas.width, H = canvas.height;
+        const geo = VSEPR_GEOMETRIES[spec.ax] || VSEPR_GEOMETRIES.AX4E0;
+
+        ctx.fillStyle = '#091124';
+        ctx.fillRect(0, 0, W, H);
+        // Subtle divider
+        ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(W * 0.48, 16); ctx.lineTo(W * 0.48, H - 16); ctx.stroke();
+
+        // Headers
+        ctx.font = '800 13px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText('CÔNG THỨC LEWIS (e⁻ TỰ DO & LIÊN KẾT)', W * 0.24, 24);
+        ctx.fillStyle = '#34d399';
+        ctx.fillText(`HÌNH HỌC KHÔNG GIAN VSEPR (${spec.ax})`, W * 0.74, 24);
+
+        const drawBondLines = (x1, y1, x2, y2, order, stereo, col) => {
+            const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+            const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+            const sx = x1 + ux * 16, sy = y1 + uy * 16;
+            const ex = x2 - ux * 16, ey = y2 - uy * 16;
+            ctx.strokeStyle = col; ctx.fillStyle = col;
+            if (stereo === 'wedge') {
+                ctx.beginPath();
+                ctx.moveTo(sx, sy);
+                ctx.lineTo(ex + nx * 6, ey + ny * 6);
+                ctx.lineTo(ex - nx * 6, ey - ny * 6);
+                ctx.closePath();
+                ctx.fill();
+            } else if (stereo === 'dash') {
+                ctx.lineWidth = 2;
+                for (let k = 1; k <= 6; k++) {
+                    const u = k / 7;
+                    const mx = sx + (ex - sx) * u, my = sy + (ey - sy) * u;
+                    const hw = 1.5 + u * 4.5;
+                    ctx.beginPath();
+                    ctx.moveTo(mx - nx * hw, my - ny * hw);
+                    ctx.lineTo(mx + nx * hw, my + ny * hw);
+                    ctx.stroke();
+                }
+            } else if (order === 2) {
+                ctx.lineWidth = 2.4;
+                for (const s of [-3.2, 3.2]) {
+                    ctx.beginPath(); ctx.moveTo(sx + nx * s, sy + ny * s); ctx.lineTo(ex + nx * s, ey + ny * s); ctx.stroke();
+                }
+            } else if (order === 3) {
+                ctx.lineWidth = 2.1;
+                for (const s of [-5, 0, 5]) {
+                    ctx.beginPath(); ctx.moveTo(sx + nx * s, sy + ny * s); ctx.lineTo(ex + nx * s, ey + ny * s); ctx.stroke();
+                }
+            } else {
+                ctx.lineWidth = 2.6;
+                ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+            }
+        };
+
+        const drawLoneDots = (ax, ay, dirX, dirY, dist = 20) => {
+            const len = Math.hypot(dirX, dirY) || 1;
+            const ux = dirX / len, uy = dirY / len, nx = -uy, ny = ux;
+            const bx = ax + ux * dist, by = ay + uy * dist;
+            ctx.fillStyle = '#fb7185';
+            for (const s of [-4, 4]) {
+                ctx.beginPath(); ctx.arc(bx + nx * s, by + ny * s, 2.8, 0, Math.PI * 2); ctx.fill();
+            }
+        };
+
+        const drawAtomLabel = (x, y, txt, col = '#ffffff') => {
+            ctx.fillStyle = col;
+            ctx.font = '900 18px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(txt, x, y);
+        };
+
+        // --- LEFT: LEWIS STRUCTURE ---
+        const lcx = W * 0.24, lcy = H * 0.54, lRad = 72;
+        const m = spec.ligands.length;
+        for (let i = 0; i < m; i++) {
+            const ang = (i * 2 * Math.PI) / m - Math.PI / 2;
+            const lx = lcx + Math.cos(ang) * lRad, ly = lcy + Math.sin(ang) * lRad;
+            drawBondLines(lcx, lcy, lx, ly, spec.orders[i] || 1, 'plain', '#e2e8f0');
+            drawAtomLabel(lx, ly, spec.ligands[i], '#bae6fd');
+            const lpCnt = (spec.ligLP && spec.ligLP[i]) || 0;
+            for (let p = 0; p < lpCnt; p++) {
+                const pAng = ang + (p - (lpCnt - 1) / 2) * 0.95;
+                drawLoneDots(lx, ly, Math.cos(pAng), Math.sin(pAng), 18);
+            }
+        }
+        drawAtomLabel(lcx, lcy, spec.center, '#fde047');
+        // Central lone pairs on Lewis side
+        const lpCount = geo.lp.length;
+        for (let p = 0; p < lpCount; p++) {
+            const ang = -Math.PI / 2 + (p - (lpCount - 1) / 2) * 0.7 + (m % 2 === 0 ? Math.PI / 2 : 0);
+            drawLoneDots(lcx, lcy, Math.cos(ang), Math.sin(ang), 20);
+        }
+        if (spec.charge) {
+            ctx.strokeStyle = 'rgba(250,204,21,0.55)'; ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(lcx - 95, lcy - 82); ctx.lineTo(lcx - 105, lcy - 82); ctx.lineTo(lcx - 105, lcy + 82); ctx.lineTo(lcx - 95, lcy + 82);
+            ctx.moveTo(lcx + 95, lcy - 82); ctx.lineTo(lcx + 105, lcy - 82); ctx.lineTo(lcx + 105, lcy + 82); ctx.lineTo(lcx + 95, lcy + 82);
+            ctx.stroke();
+            ctx.fillStyle = '#fde047'; ctx.font = '900 15px Inter, sans-serif';
+            ctx.fillText(spec.charge, lcx + 115, lcy - 76);
+        }
+
+        // --- RIGHT: VSEPR 3D SPATIAL GEOMETRY ---
+        const vcx = W * 0.74, vcy = H * 0.54, vRad = 78;
+        // Draw 3D Lone Pair Orbital Lobes
+        geo.lp.forEach(lp => {
+            const ang = Math.atan2(lp.dy, lp.dx);
+            ctx.save();
+            ctx.translate(vcx, vcy);
+            ctx.rotate(ang);
+            ctx.fillStyle = 'rgba(251, 113, 133, 0.22)';
+            ctx.strokeStyle = 'rgba(251, 113, 133, 0.75)';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(10, 0);
+            ctx.bezierCurveTo(22, -20, 56, -22, 58, 0);
+            ctx.bezierCurveTo(56, 22, 22, 20, 10, 0);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#fb7185';
+            ctx.beginPath(); ctx.arc(41, -4.5, 2.8, 0, Math.PI * 2); ctx.arc(41, 4.5, 2.8, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        });
+        // Draw 3D Bonds (plain / wedge / dash)
+        geo.bonds.forEach((b, i) => {
+            const bx = vcx + b.dx * vRad, by = vcy + b.dy * vRad;
+            drawBondLines(vcx, vcy, bx, by, spec.orders[i] || 1, b.st, '#e2e8f0');
+            drawAtomLabel(bx, by, spec.ligands[i] || 'X', '#a7f3d0');
+        });
+        drawAtomLabel(vcx, vcy, spec.center, '#fde047');
+        ctx.fillStyle = '#94a3b8'; ctx.font = '700 12px Inter, sans-serif';
+        ctx.fillText(`Lai hóa: ${geo.hyb} • Góc: ${geo.angle}`, vcx, H - 18);
+    }
+
+    function stampLewisVseprToPage(spec) {
+        const doc = typeof getDocState === 'function' ? getDocState() : null;
+        if (!doc) return;
+        const geo = VSEPR_GEOMETRIES[spec.ax] || VSEPR_GEOMETRIES.AX4E0;
+        if (typeof saveHistorySnapshot === 'function') saveHistorySnapshot();
+        if (!Array.isArray(doc.atoms)) doc.atoms = [];
+        if (!Array.isArray(doc.bonds)) doc.bonds = [];
+        if (!Array.isArray(doc.chemSymbols)) doc.chemSymbols = [];
+
+        const cx = 360, cy = 260, R = (typeof BOND_LENGTH === 'number' && BOND_LENGTH > 0) ? BOND_LENGTH * 1.15 : 50;
+        const cAtom = { id: typeof genId === 'function' ? genId('a') : ('a_c_' + Date.now()), x: cx, y: cy, label: spec.center, color: '#0f172a' };
+        doc.atoms.push(cAtom);
+
+        geo.bonds.forEach((b, i) => {
+            const la = {
+                id: typeof genId === 'function' ? genId('a') : ('a_l_' + i + '_' + Date.now()),
+                x: Number((cx + b.dx * R).toFixed(2)),
+                y: Number((cy + b.dy * R).toFixed(2)),
+                label: spec.ligands[i] || 'X',
+                color: '#0f172a'
+            };
+            doc.atoms.push(la);
+            doc.bonds.push({
+                id: typeof genId === 'function' ? genId('b') : ('b_v_' + i + '_' + Date.now()),
+                a1: cAtom.id, a2: la.id,
+                order: spec.orders[i] || 1,
+                stereo: b.st === 'wedge' ? 'wedge' : (b.st === 'dash' ? 'dash' : null),
+                color: '#0f172a'
+            });
+        });
+
+        // Stamp lone pair dots as vector ink dots right next to central atom
+        if (!Array.isArray(doc.inkStrokes)) doc.inkStrokes = [];
+        geo.lp.forEach((lp, idx) => {
+            const len = Math.hypot(lp.dx, lp.dy) || 1;
+            const ux = lp.dx / len, uy = lp.dy / len, nx = -uy, ny = ux;
+            const bx = cx + ux * 20, by = cy + uy * 20;
+            for (const s of [-4, 4]) {
+                doc.inkStrokes.push({
+                    id: 'lp_' + idx + '_' + s + '_' + Date.now(),
+                    mode: 'ballpoint', penStyle: 'ballpoint', color: '#e11d48', width: 4.5, opacity: 1,
+                    points: [{ x: bx + nx * s, y: by + ny * s }, { x: bx + nx * s + 0.1, y: by + ny * s + 0.1 }]
+                });
+            }
+        });
+
+        addTextItemToPage(cx - 115, cy + R + 24, `${spec.label} (${spec.ax}) · ${geo.name}`, { fontSize: 13, bold: true, color: '#0369a1' });
+        addTextItemToPage(cx - 115, cy + R + 42, `Lai hóa: ${geo.hyb} · Góc: ${geo.angle} · ${geo.polar}`, { fontSize: 12, color: '#334155' });
+        if (typeof persistLibrary === 'function') persistLibrary();
+        if (typeof renderAll === 'function') renderAll();
+        notify(`⚛️ Đã chèn sơ đồ Lewis & VSEPR 3D của ${spec.label} ra trang vở!`);
+    }
+
+    function openLewisVseprModal(initialFormula = 'H2O') {
+        let modal = document.getElementById('cnLewisVseprModal');
+        let currentSpec = resolveLewisVseprSpec(initialFormula);
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'cnLewisVseprModal';
+            modal.className = 'fixed inset-0 bg-black/80 z-[965] flex items-center justify-center p-3 sm:p-4';
+            modal.style.backdropFilter = 'blur(8px)';
+            modal.onclick = () => modal.classList.add('hidden');
+            modal.innerHTML = `
+                <div onclick="event.stopPropagation()" class="help-modal-card w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+                    <div class="flex items-center justify-between px-4 py-3 border-b border-black/15">
+                        <div>
+                            <div class="font-extrabold text-sm" style="color:var(--text-main);">⚛️ Công Thức Lewis &amp; Hình Học Không Gian VSEPR 3D</div>
+                            <div class="text-[11px]" style="color:var(--text-muted);">Hiển thị cặp e⁻ tự do, lai hóa, góc liên kết, nét đậm/đứt không gian &amp; chèn thẳng ra vở</div>
+                        </div>
+                        <button onclick="document.getElementById('cnLewisVseprModal').classList.add('hidden')" class="w-8 h-8 rounded-lg text-sm font-bold" style="background:rgba(148,163,184,0.16);color:var(--text-main);">✕</button>
+                    </div>
+                    <div class="flex-1 overflow-y-auto p-4 space-y-3 text-xs">
+                        <div class="flex gap-2">
+                            <input id="cnLvInput" type="text" value="H2O" placeholder="Nhập công thức (VD: H2O, NH3, SF4, XeF4, ClF3, SO4^2-, AX4E1...)" class="flex-1 h-9 px-3 rounded-xl bg-slate-950/90 border border-sky-400/40 text-white text-xs font-bold outline-none" />
+                            <button type="button" id="cnLvRenderBtn" class="px-4 h-9 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs">Phân tích</button>
+                            <button type="button" id="cnLvStampBtn" class="px-4 h-9 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs">📌 Chèn ra vở</button>
+                        </div>
+                        <div id="cnLvPresets" class="flex flex-wrap gap-1.5"></div>
+                        <canvas id="cnLvCanvas" width="700" height="270" class="w-full rounded-2xl border border-sky-400/30"></canvas>
+                        <div id="cnLvInfoBox" class="p-3 rounded-xl bg-slate-900/75 border border-white/10 text-slate-200 leading-relaxed"></div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+
+            const presetWrap = document.getElementById('cnLvPresets');
+            Object.entries(LEWIS_PRESETS).forEach(([k, sp]) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'cn-ctx-chip';
+                b.style.padding = '4px 8px';
+                b.textContent = sp.label;
+                b.onclick = () => {
+                    document.getElementById('cnLvInput').value = k;
+                    updateLvView(k);
+                };
+                presetWrap.appendChild(b);
+            });
+
+            const updateLvView = (raw) => {
+                currentSpec = resolveLewisVseprSpec(raw);
+                const geo = VSEPR_GEOMETRIES[currentSpec.ax] || VSEPR_GEOMETRIES.AX4E0;
+                drawLewisAndVseprCanvas(document.getElementById('cnLvCanvas'), currentSpec);
+                document.getElementById('cnLvInfoBox').innerHTML = `
+                    <div class="flex flex-wrap items-center gap-2 mb-1">
+                        <span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-black">${currentSpec.label}</span>
+                        <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-black">${currentSpec.ax}</span>
+                        <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-black">Lai hóa: ${geo.hyb}</span>
+                        <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-black">Góc: ${geo.angle}</span>
+                    </div>
+                    <div><b>Hình học không gian:</b> ${geo.name} • <b>Tính phân cực:</b> ${geo.polar} • <b>Số cặp e⁻ tự do ở tâm:</b> ${geo.lp.length}</div>
+                `;
+            };
+            modal._updateLvView = updateLvView;
+            document.getElementById('cnLvRenderBtn').onclick = () => updateLvView(document.getElementById('cnLvInput').value);
+            document.getElementById('cnLvInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') updateLvView(e.target.value); });
+            document.getElementById('cnLvStampBtn').onclick = () => {
+                stampLewisVseprToPage(currentSpec);
+                modal.classList.add('hidden');
+            };
+        }
+        modal.classList.remove('hidden');
+        if (modal._updateLvView) modal._updateLvView(initialFormula);
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. GHOST RING PREVIEW + FORMULA LABELER + TEMPLATES + PDF + CONTEXT MENU
     // -------------------------------------------------------------------------
     let ghostHoverPos = null;
 
@@ -1601,68 +2298,52 @@
             const maxTap = Math.max(rad * 1.12, 46);
             for (let bi = 0; bi < doc.bonds.length; bi++) {
                 const b = doc.bonds[bi];
-                const a1 = doc.atoms.find(a => a.id === b.a1);
-                const a2 = doc.atoms.find(a => a.id === b.a2);
+                const a1 = doc.atoms.find(a => a.id === b.a1), a2 = doc.atoms.find(a => a.id === b.a2);
                 if (!a1 || !a2) continue;
-                const dx = a2.x - a1.x, dy = a2.y - a1.y;
-                const bLen = Math.hypot(dx, dy);
+                const dx = a2.x - a1.x, dy = a2.y - a1.y, bLen = Math.hypot(dx, dy);
                 if (bLen < R * 0.55 || bLen > R * 1.65) continue;
                 const mx = (a1.x + a2.x) * 0.5, my = (a1.y + a2.y) * 0.5;
-                const apothem = bLen / (2 * Math.tan(Math.PI / n));
-                const rPoly = bLen / (2 * Math.sin(Math.PI / n));
+                const apothem = bLen / (2 * Math.tan(Math.PI / n)), rPoly = bLen / (2 * Math.sin(Math.PI / n));
                 const nx = -dy / bLen, ny = dx / bLen;
                 const adj = doc.bonds
                     .filter(ob => ob.id !== b.id && (ob.a1 === a1.id || ob.a2 === a1.id || ob.a1 === a2.id || ob.a2 === a2.id))
-                    .map(ob => doc.atoms.find(a => a.id === ((ob.a1 === a1.id || ob.a1 === a2.id) ? ob.a2 : ob.a1)))
-                    .filter(Boolean);
+                    .map(ob => doc.atoms.find(a => a.id === ((ob.a1 === a1.id || ob.a1 === a2.id) ? ob.a2 : ob.a1))).filter(Boolean);
                 for (const side of [1, -1]) {
                     const snx = nx * side, sny = ny * side;
                     const candCx = mx + snx * apothem, candCy = my + sny * apothem;
                     const td = Math.hypot(cx - candCx, cy - candCy);
                     if (td > maxTap) continue;
-                    const blocked = doc.atoms.some(a => a.id !== a1.id && a.id !== a2.id && Math.hypot(a.x - candCx, a.y - candCy) < rPoly * 0.62);
-                    if (blocked) continue;
+                    if (doc.atoms.some(a => a.id !== a1.id && a.id !== a2.id && Math.hypot(a.x - candCx, a.y - candCy) < rPoly * 0.62)) continue;
                     let pen = 0;
                     if (adj.length) {
-                        const ax = adj.reduce((s, a) => s + a.x, 0) / adj.length;
-                        const ay = adj.reduce((s, a) => s + a.y, 0) / adj.length;
+                        const ax = adj.reduce((s, a) => s + a.x, 0) / adj.length, ay = adj.reduce((s, a) => s + a.y, 0) / adj.length;
                         if ((ax - mx) * snx + (ay - my) * sny > 6) pen = 1000;
                     }
                     const sc = td + pen;
                     if (!best || sc < best.sc) best = { bond: b, nx: snx, ny: sny, sc };
                 }
             }
-            if (best && best.sc < maxTap) {
-                hitBond = best.bond;
-                forcedDir = { nx: best.nx, ny: best.ny };
-            }
+            if (best && best.sc < maxTap) { hitBond = best.bond; forcedDir = { nx: best.nx, ny: best.ny }; }
         }
 
         if (hitBond) {
-            const a1 = doc.atoms.find(a => a.id === hitBond.a1);
-            const a2 = doc.atoms.find(a => a.id === hitBond.a2);
+            const a1 = doc.atoms.find(a => a.id === hitBond.a1), a2 = doc.atoms.find(a => a.id === hitBond.a2);
             if (a1 && a2) {
                 const mx = (a1.x + a2.x) * 0.5, my = (a1.y + a2.y) * 0.5;
-                const dx = a2.x - a1.x, dy = a2.y - a1.y;
-                const edgeLen = Math.hypot(dx, dy) || R;
-                const apothem = edgeLen / (2 * Math.tan(Math.PI / n));
-                const rPoly = edgeLen / (2 * Math.sin(Math.PI / n));
-                let nx = forcedDir ? forcedDir.nx : (-dy / edgeLen);
-                let ny = forcedDir ? forcedDir.ny : (dx / edgeLen);
+                const dx = a2.x - a1.x, dy = a2.y - a1.y, edgeLen = Math.hypot(dx, dy) || R;
+                const apothem = edgeLen / (2 * Math.tan(Math.PI / n)), rPoly = edgeLen / (2 * Math.sin(Math.PI / n));
+                let nx = forcedDir ? forcedDir.nx : (-dy / edgeLen), ny = forcedDir ? forcedDir.ny : (dx / edgeLen);
                 if (!forcedDir) {
                     const adj = doc.bonds
                         .filter(b => b.id !== hitBond.id && (b.a1 === a1.id || b.a2 === a1.id || b.a1 === a2.id || b.a2 === a2.id))
-                        .map(b => doc.atoms.find(a => a.id === ((b.a1 === a1.id || b.a1 === a2.id) ? b.a2 : b.a1)))
-                        .filter(Boolean);
+                        .map(b => doc.atoms.find(a => a.id === ((b.a1 === a1.id || b.a1 === a2.id) ? b.a2 : b.a1))).filter(Boolean);
                     if (adj.length) {
-                        const ax = adj.reduce((s, a) => s + a.x, 0) / adj.length;
-                        const ay = adj.reduce((s, a) => s + a.y, 0) / adj.length;
+                        const ax = adj.reduce((s, a) => s + a.x, 0) / adj.length, ay = adj.reduce((s, a) => s + a.y, 0) / adj.length;
                         if ((ax - mx) * nx + (ay - my) * ny > 0) { nx = -nx; ny = -ny; }
                     } else if ((cx - mx) * nx + (cy - my) * ny < 0) { nx = -nx; ny = -ny; }
                 }
                 const rCx = mx + nx * apothem, rCy = my + ny * apothem;
-                const ang1 = Math.atan2(a1.y - rCy, a1.x - rCx);
-                const ang2 = Math.atan2(a2.y - rCy, a2.x - rCx);
+                const ang1 = Math.atan2(a1.y - rCy, a1.x - rCx), ang2 = Math.atan2(a2.y - rCy, a2.x - rCx);
                 let step = ang2 - ang1;
                 while (step <= -Math.PI) step += 2 * Math.PI;
                 while (step > Math.PI) step -= 2 * Math.PI;
@@ -1675,7 +2356,6 @@
                 return { verts, cx: rCx, cy: rCy, fused: true, label: '⬡ Ghép chung cạnh' };
             }
         }
-
         const verts = [];
         for (let i = 0; i < n; i++) {
             const ang = -Math.PI / 2 + (i * 2 * Math.PI) / n;
@@ -1684,479 +2364,87 @@
         return { verts, cx, cy, fused: false, label: '' };
     }
 
-    // -------------------------------------------------------------------------
-    // FEATURE 9: PRESENTATION LASER POINTER (AUTO-FADING GLOWING TRAIL)
-    // -------------------------------------------------------------------------
-    let laserActive = false;
-    let laserDrawing = false;
-    const laserPoints = [];
-    let laserRafId = 0;
-
-    function toggleLaserPointerMode(force) {
-        laserActive = typeof force === 'boolean' ? force : !laserActive;
-        laserDrawing = false;
-        const cv = document.getElementById('chemCanvas');
-        if (cv) cv.style.cursor = laserActive ? 'crosshair' : '';
-        notify(laserActive ? '🔴 Đã bật Bút Laser trình chiếu (mực tự tan sau 2s · Esc để tắt)' : 'Đã tắt Bút Laser');
-        if (typeof renderAll === 'function') renderAll();
-    }
-
-    function pumpLaserAnimation() {
-        const now = performance.now();
-        while (laserPoints.length && (now - laserPoints[0].t) > 1800) {
-            laserPoints.shift();
-        }
-        if (typeof renderAll === 'function') renderAll();
-        if (laserPoints.length > 0) {
-            laserRafId = requestAnimationFrame(pumpLaserAnimation);
-        } else {
-            laserRafId = 0;
-        }
-    }
-
-    // -------------------------------------------------------------------------
-    // FEATURE 6: GOODNOTES-STYLE MAGNIFIED ZOOM BOX
-    // -------------------------------------------------------------------------
-    const zoomBoxState = {
-        open: false,
-        wx: 90,
-        wy: 140,
-        ww: 270,
-        wh: 82,
-        drawing: false,
-        stroke: null
-    };
-
-    function redrawZoomBoxCanvas() {
-        if (!zoomBoxState.open) return;
-        const zc = document.getElementById('cnZoomBoxCanvas');
-        if (!zc) return;
-        const rect = zc.getBoundingClientRect();
-        const dpr = Math.min(2, window.devicePixelRatio || 1);
-        const w = Math.max(300, Math.round(rect.width));
-        const h = Math.max(150, Math.round(rect.height));
-        if (zc.width !== Math.round(w * dpr) || zc.height !== Math.round(h * dpr)) {
-            zc.width = Math.round(w * dpr);
-            zc.height = Math.round(h * dpr);
-        }
-        const zctx = zc.getContext('2d');
-        zctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        zctx.fillStyle = '#ffffff';
-        zctx.fillRect(0, 0, w, h);
-
-        // Soft notebook guide lines + right auto-advance blue zone
-        zctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
-        zctx.lineWidth = 1;
-        for (let gy = 36; gy < h; gy += 36) {
-            zctx.beginPath(); zctx.moveTo(0, gy); zctx.lineTo(w, gy); zctx.stroke();
-        }
-        zctx.fillStyle = 'rgba(14, 165, 233, 0.10)';
-        zctx.fillRect(w * 0.80, 0, w * 0.20, h);
-        zctx.strokeStyle = 'rgba(14, 165, 233, 0.45)';
-        zctx.setLineDash([5, 4]);
-        zctx.beginPath(); zctx.moveTo(w * 0.80, 0); zctx.lineTo(w * 0.80, h); zctx.stroke();
-        zctx.setLineDash([]);
-
-        const scaleX = w / zoomBoxState.ww;
-        const scaleY = h / zoomBoxState.wh;
-        const scale = Math.min(scaleX, scaleY);
-        const doc = typeof getDocState === 'function' ? getDocState() : null;
-        if (doc && typeof drawSmoothInkStroke === 'function') {
-            zctx.save();
-            zctx.scale(scale, scale);
-            zctx.translate(-zoomBoxState.wx, -zoomBoxState.wy);
-            (doc.inkStrokes || []).forEach(st => {
-                drawSmoothInkStroke(zctx, st, false);
-            });
-            if (zoomBoxState.stroke) {
-                drawSmoothInkStroke(zctx, zoomBoxState.stroke, false);
-            }
-            zctx.restore();
-        }
-    }
-
-    function openZoomBox() {
-        zoomBoxState.open = true;
-        let dock = document.getElementById('cnZoomBoxDock');
-        if (!dock) {
-            dock = document.createElement('div');
-            dock.id = 'cnZoomBoxDock';
-            dock.innerHTML = `
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
-                    <div style="font-size:12px;font-weight:900;color:#38bdf8;">🔍 Kính Lúp Viết Chữ Nhỏ (GoodNotes Zoom Box · Tự trượt sang phải)</div>
-                    <div style="display:flex;align-items:center;gap:5px;">
-                        <button type="button" id="cnZbLeft" class="cn-ctx-chip" style="padding:4px 9px;">◀ Lùi</button>
-                        <button type="button" id="cnZbRight" class="cn-ctx-chip" style="padding:4px 9px;">Tiến ▶</button>
-                        <button type="button" id="cnZbNewLine" class="cn-ctx-chip" style="padding:4px 9px;background:#0284c7;color:#fff;">↵ Xuống dòng</button>
-                        <button type="button" id="cnZbClose" class="cn-ctx-chip" style="padding:4px 9px;background:rgba(244,63,94,0.28);color:#fda4af;">✕ Đóng</button>
-                    </div>
-                </div>
-                <canvas id="cnZoomBoxCanvas"></canvas>
-            `;
-            document.body.appendChild(dock);
-
-            const moveBox = (dx, dy) => {
-                const maxW = (typeof A4_WIDTH === 'number' ? A4_WIDTH : 794) - zoomBoxState.ww - 20;
-                const maxH = (typeof A4_HEIGHT === 'number' ? A4_HEIGHT : 1123) - zoomBoxState.wh - 20;
-                zoomBoxState.wx = Math.max(20, Math.min(maxW, zoomBoxState.wx + dx));
-                zoomBoxState.wy = Math.max(20, Math.min(maxH, zoomBoxState.wy + dy));
-                redrawZoomBoxCanvas();
-                if (typeof renderAll === 'function') renderAll();
-            };
-            document.getElementById('cnZbLeft').onclick = () => moveBox(-140, 0);
-            document.getElementById('cnZbRight').onclick = () => moveBox(140, 0);
-            document.getElementById('cnZbNewLine').onclick = () => {
-                zoomBoxState.wx = 60;
-                moveBox(0, 56);
-            };
-            document.getElementById('cnZbClose').onclick = closeZoomBox;
-
-            const zc = document.getElementById('cnZoomBoxCanvas');
-            const toPagePt = (ev) => {
-                const rect = zc.getBoundingClientRect();
-                const scale = Math.min(rect.width / zoomBoxState.ww, rect.height / zoomBoxState.wh);
-                return {
-                    x: zoomBoxState.wx + (ev.clientX - rect.left) / scale,
-                    y: zoomBoxState.wy + (ev.clientY - rect.top) / scale,
-                    p: (typeof ev.pressure === 'number' && ev.pressure > 0 && ev.pressure < 1) ? ev.pressure : 0.45,
-                    t: performance.now()
-                };
-            };
-            zc.addEventListener('pointerdown', (ev) => {
-                ev.preventDefault();
-                zc.setPointerCapture(ev.pointerId);
-                zoomBoxState.drawing = true;
-                const pt = toPagePt(ev);
-                zoomBoxState.stroke = {
-                    id: typeof genId === 'function' ? genId('ink') : ('ink_' + Date.now()),
-                    mode: 'ballpoint',
-                    penStyle: 'ballpoint',
-                    color: typeof penColor !== 'undefined' ? penColor : '#0f172a',
-                    width: typeof strokeWidth === 'number' ? strokeWidth : 2.4,
-                    opacity: 1,
-                    points: [{ x: pt.x, y: pt.y, p: pt.p, t: 0 }],
-                    _startTs: pt.t
-                };
-                redrawZoomBoxCanvas();
-            });
-            zc.addEventListener('pointermove', (ev) => {
-                if (!zoomBoxState.drawing || !zoomBoxState.stroke) return;
-                const pt = toPagePt(ev);
-                const pts = zoomBoxState.stroke.points;
-                const prev = pts[pts.length - 1];
-                const fx = prev.x + (pt.x - prev.x) * 0.42;
-                const fy = prev.y + (pt.y - prev.y) * 0.42;
-                if (Math.hypot(fx - prev.x, fy - prev.y) >= 1.2) {
-                    pts.push({ x: fx, y: fy, p: pt.p, t: Math.max(0.5, pt.t - zoomBoxState.stroke._startTs) });
-                    redrawZoomBoxCanvas();
-                }
-            });
-            const finishZoomStroke = () => {
-                if (!zoomBoxState.drawing || !zoomBoxState.stroke) return;
-                zoomBoxState.drawing = false;
-                const st = zoomBoxState.stroke;
-                zoomBoxState.stroke = null;
-                delete st._startTs;
-                const doc = typeof getDocState === 'function' ? getDocState() : null;
-                if (doc && st.points.length >= 1) {
-                    if (typeof saveHistorySnapshot === 'function') saveHistorySnapshot();
-                    if (!Array.isArray(doc.inkStrokes)) doc.inkStrokes = [];
-                    doc.inkStrokes.push(st);
-                    if (typeof persistLibrary === 'function') persistLibrary();
-                    if (typeof renderAll === 'function') renderAll();
-                    // Auto-advance Zoom Box right when stroke finishes inside the right 20% blue zone!
-                    const lastX = st.points[st.points.length - 1].x;
-                    if (lastX >= zoomBoxState.wx + zoomBoxState.ww * 0.78) {
-                        const maxW = (typeof A4_WIDTH === 'number' ? A4_WIDTH : 794) - zoomBoxState.ww - 20;
-                        if (zoomBoxState.wx + 165 > maxW) {
-                            zoomBoxState.wx = 60;
-                            zoomBoxState.wy = Math.min((typeof A4_HEIGHT === 'number' ? A4_HEIGHT : 1123) - 110, zoomBoxState.wy + 56);
-                        } else {
-                            zoomBoxState.wx += 165;
-                        }
-                        if (typeof renderAll === 'function') renderAll();
-                    }
-                }
-                redrawZoomBoxCanvas();
-            };
-            zc.addEventListener('pointerup', finishZoomStroke);
-            zc.addEventListener('pointercancel', finishZoomStroke);
-        }
-        dock.classList.remove('hidden');
-        redrawZoomBoxCanvas();
-        if (typeof renderAll === 'function') renderAll();
-        notify('🔍 Đã bật Kính lúp viết chữ nhỏ! Viết vào vùng xanh bên phải khung sẽ tự trượt ngang.');
-    }
-
-    function closeZoomBox() {
-        zoomBoxState.open = false;
-        const dock = document.getElementById('cnZoomBoxDock');
-        if (dock) dock.classList.add('hidden');
-        if (typeof renderAll === 'function') renderAll();
-    }
-
-    // -------------------------------------------------------------------------
-    // FEATURE 3: 1-CLICK 3x TRANSPARENT PNG CLIPBOARD COPY
-    // -------------------------------------------------------------------------
-    async function copyTransparentChemistryPNG() {
-        const doc = typeof getDocState === 'function' ? getDocState() : null;
-        if (!doc) return;
-        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        const expand = (x, y, pad = 18) => {
-            if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-            if (x - pad < minX) minX = x - pad;
-            if (y - pad < minY) minY = y - pad;
-            if (x + pad > maxX) maxX = x + pad;
-            if (y + pad > maxY) maxY = y + pad;
-        };
-        (doc.atoms || []).forEach(a => expand(a.x, a.y, 26));
-        (doc.inkStrokes || []).forEach(s => (s.points || []).forEach(p => expand(p.x, p.y, (s.width || 3) + 10)));
-        (doc.rxnArrows || []).forEach(r => { expand(r.x1, r.y1, 24); expand(r.x2, r.y2, 24); });
-        (doc.mechArrows || []).forEach(m => { expand(m.x1, m.y1, 24); expand(m.x2, m.y2, 24); });
-        (doc.textBoxes || []).forEach(tb => { expand(tb.x, tb.y, 22); expand(tb.x + Math.max(80, (tb.text || '').length * 9), tb.y + 24, 16); });
-
-        if (!Number.isFinite(minX) || maxX <= minX || maxY <= minY) {
-            notify('Trang hiện tại chưa có công thức hay nét vẽ nào để copy!');
-            return;
-        }
-        const w = Math.min(2000, Math.ceil(maxX - minX));
-        const h = Math.min(2000, Math.ceil(maxY - minY));
-        const scale = 3;
-        const off = document.createElement('canvas');
-        off.width = Math.round(w * scale);
-        off.height = Math.round(h * scale);
-        const octx = off.getContext('2d');
-        octx.scale(scale, scale);
-        octx.translate(-minX, -minY);
-
-        // Draw vector chemistry + ink strokes with transparent background!
-        if (typeof drawPageContent === 'function') {
-            drawPageContent(octx, doc, false);
-        } else {
-            (doc.inkStrokes || []).forEach(st => { if (typeof drawSmoothInkStroke === 'function') drawSmoothInkStroke(octx, st, false); });
-            if (typeof drawChemDocument === 'function') drawChemDocument(octx, doc);
-        }
-
-        off.toBlob(async (blob) => {
-            if (!blob) { notify('Không thể tạo ảnh PNG!'); return; }
-            try {
-                if (navigator.clipboard && typeof ClipboardItem !== 'undefined') {
-                    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-                    notify('📋 Đã copy ảnh PNG nền trong suốt (nét 3×)! Bấm Ctrl+V để dán vào Word / Slide / Zalo.');
-                    return;
-                }
-            } catch (_) {}
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `ChemNote_Formula_${Date.now()}.png`;
-            document.body.appendChild(a);
-            a.click();
-            setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 1500);
-            notify('💾 Đã tải ảnh PNG nền trong suốt (nét 3×) về máy!');
-        }, 'image/png');
-    }
-
-    // -------------------------------------------------------------------------
-    // FEATURE 4: CLEAN UP STRUCTURE (CHEMDRAW-STYLE 120° / BOND LENGTH NORMALIZER)
-    // -------------------------------------------------------------------------
-    function cleanUpChemStructure() {
-        const doc = typeof getDocState === 'function' ? getDocState() : null;
-        if (!doc || !Array.isArray(doc.atoms) || doc.atoms.length < 2 || !Array.isArray(doc.bonds) || !doc.bonds.length) {
-            notify('Chưa có cấu trúc hóa học nào trên trang để nắn đẹp!');
-            return;
-        }
-        if (typeof saveHistorySnapshot === 'function') saveHistorySnapshot();
-        const L = (typeof BOND_LENGTH === 'number' && BOND_LENGTH > 0) ? BOND_LENGTH : 44;
-        const atomMap = new Map(doc.atoms.map(a => [a.id, a]));
-        const adj = new Map();
-        doc.atoms.forEach(a => adj.set(a.id, []));
-        doc.bonds.forEach(b => {
-            if (adj.has(b.a1) && adj.has(b.a2)) {
-                adj.get(b.a1).push(b.a2);
-                adj.get(b.a2).push(b.a1);
-            }
-        });
-
-        // BFS from each connected component: snap non-cycle branch angles to nearest 30° & exact BOND_LENGTH
-        const visited = new Set();
-        const stepAng = Math.PI / 6; // 30° (ChemDraw grid)
-        for (const startAtom of doc.atoms) {
-            if (visited.has(startAtom.id)) continue;
-            const queue = [startAtom.id];
-            visited.add(startAtom.id);
-            while (queue.length) {
-                const curId = queue.shift();
-                const cur = atomMap.get(curId);
-                const neighbors = adj.get(curId) || [];
-                for (const nxtId of neighbors) {
-                    if (visited.has(nxtId)) continue;
-                    visited.add(nxtId);
-                    const nxt = atomMap.get(nxtId);
-                    const rawAng = Math.atan2(nxt.y - cur.y, nxt.x - cur.x);
-                    const snappedAng = Math.round(rawAng / stepAng) * stepAng;
-                    nxt.x = Number((cur.x + L * Math.cos(snappedAng)).toFixed(2));
-                    nxt.y = Number((cur.y + L * Math.sin(snappedAng)).toFixed(2));
-                    queue.push(nxtId);
-                }
-            }
-        }
-        if (typeof enforceAllValenceAndHydrogens === 'function') enforceAllValenceAndHydrogens(doc);
-        if (typeof persistLibrary === 'function') persistLibrary();
-        if (typeof renderAll === 'function') renderAll();
-        notify('✨ Đã nắn đều độ dài liên kết & góc chuẩn 120°/30°!');
-    }
-
-    // -------------------------------------------------------------------------
-    // FEATURE 8: AUTO-STAMP MOLECULAR FORMULA + MOLAR MASS (M) + UNSATURATION (k)
-    // -------------------------------------------------------------------------
     function stampMolecularFormulaLabels() {
         const doc = typeof getDocState === 'function' ? getDocState() : null;
-        if (!doc || !Array.isArray(doc.atoms) || !doc.atoms.length) {
-            notify('Chưa có phân tử nào trên trang để phân tích!');
-            return;
-        }
+        if (!doc || !Array.isArray(doc.atoms) || !doc.atoms.length) { notify('Chưa có phân tử nào trên trang để phân tích!'); return; }
         if (typeof saveHistorySnapshot === 'function') saveHistorySnapshot();
         const atomMap = new Map(doc.atoms.map(a => [a.id, a]));
-        const adj = new Map();
-        const bondOrderSum = new Map();
+        const adj = new Map(), bondOrderSum = new Map();
         doc.atoms.forEach(a => { adj.set(a.id, []); bondOrderSum.set(a.id, 0); });
         (doc.bonds || []).forEach(b => {
             const ord = Number(b.order) || 1;
             if (adj.has(b.a1) && adj.has(b.a2)) {
-                adj.get(b.a1).push(b.a2);
-                adj.get(b.a2).push(b.a1);
+                adj.get(b.a1).push(b.a2); adj.get(b.a2).push(b.a1);
                 bondOrderSum.set(b.a1, bondOrderSum.get(b.a1) + ord);
                 bondOrderSum.set(b.a2, bondOrderSum.get(b.a2) + ord);
             }
         });
-
         const visited = new Set();
         let stamped = 0;
         for (const root of doc.atoms) {
             if (visited.has(root.id)) continue;
-            const comp = [];
-            const q = [root.id];
-            visited.add(root.id);
+            const comp = [], q = [root.id]; visited.add(root.id);
             while (q.length) {
-                const id = q.shift();
-                comp.push(atomMap.get(id));
-                for (const nb of (adj.get(id) || [])) {
-                    if (!visited.has(nb)) { visited.add(nb); q.push(nb); }
-                }
+                const id = q.shift(); comp.push(atomMap.get(id));
+                for (const nb of (adj.get(id) || [])) if (!visited.has(nb)) { visited.add(nb); q.push(nb); }
             }
             if (comp.length < 2) continue;
-            const counts = {};
-            const addEl = (el, cnt) => { counts[el] = (counts[el] || 0) + cnt; };
+            const counts = {}, addEl = (el, cnt) => { counts[el] = (counts[el] || 0) + cnt; };
             let minX = Infinity, maxX = -Infinity, maxY = -Infinity;
+            const grpExp = { OH: { O: 1, H: 1 }, COOH: { C: 1, O: 2, H: 1 }, CHO: { C: 1, O: 1, H: 1 }, NH2: { N: 1, H: 2 }, NO2: { N: 1, O: 2 }, OMe: { C: 1, O: 1, H: 3 }, CH3: { C: 1, H: 3 }, CN: { C: 1, N: 1 }, Ph: { C: 6, H: 5 } };
             for (const a of comp) {
-                if (a.x < minX) minX = a.x;
-                if (a.x > maxX) maxX = a.x;
-                if (a.y > maxY) maxY = a.y;
+                if (a.x < minX) minX = a.x; if (a.x > maxX) maxX = a.x; if (a.y > maxY) maxY = a.y;
                 const rawLbl = String(a.label || 'C').replace(/[₀-₉⁰-⁹⁺⁻+-]/g, '').trim() || 'C';
-                // Parse simple group labels like OH, COOH, NH2, NO2, OMe, CH3, Cl, Br
-                const groupExpansions = {
-                    OH: { O: 1, H: 1 }, COOH: { C: 1, O: 2, H: 1 }, CHO: { C: 1, O: 1, H: 1 },
-                    NH2: { N: 1, H: 2 }, NO2: { N: 1, O: 2 }, OMe: { C: 1, O: 1, H: 3 },
-                    OCH3: { C: 1, O: 1, H: 3 }, CH3: { C: 1, H: 3 }, CN: { C: 1, N: 1 },
-                    Ph: { C: 6, H: 5 }, SO3H: { S: 1, O: 3, H: 1 }
-                };
-                if (groupExpansions[rawLbl]) {
-                    Object.entries(groupExpansions[rawLbl]).forEach(([el, c]) => addEl(el, c));
-                } else {
+                if (grpExp[rawLbl]) Object.entries(grpExp[rawLbl]).forEach(([el, c]) => addEl(el, c));
+                else {
                     const el = ATOM_WEIGHTS[rawLbl] ? rawLbl : 'C';
                     addEl(el, 1);
-                    const val = DEFAULT_VALENCE[el] || 0;
-                    const implH = Math.max(0, val - (bondOrderSum.get(a.id) || 0));
+                    const implH = Math.max(0, (DEFAULT_VALENCE[el] || 0) - (bondOrderSum.get(a.id) || 0));
                     if (implH > 0) addEl('H', implH);
                 }
             }
-            // Hill formula: C, H, then alphabetical
             const keys = Object.keys(counts).filter(k => counts[k] > 0);
             const ordered = [];
-            if (counts.C) ordered.push('C');
-            if (counts.H) ordered.push('H');
+            if (counts.C) ordered.push('C'); if (counts.H) ordered.push('H');
             keys.filter(k => k !== 'C' && k !== 'H').sort().forEach(k => ordered.push(k));
             const formula = ordered.map(el => el + (counts[el] > 1 ? toSub(counts[el]) : '')).join('');
-            let mass = 0;
-            ordered.forEach(el => { mass += (ATOM_WEIGHTS[el] || 12) * counts[el]; });
-            const C = counts.C || 0, H = counts.H || 0, N = counts.N || 0;
-            const X = (counts.F || 0) + (counts.Cl || 0) + (counts.Br || 0) + (counts.I || 0);
+            let mass = 0; ordered.forEach(el => { mass += (ATOM_WEIGHTS[el] || 12) * counts[el]; });
+            const C = counts.C || 0, H = counts.H || 0, N = counts.N || 0, X = (counts.F || 0) + (counts.Cl || 0) + (counts.Br || 0) + (counts.I || 0);
             const kVal = C > 0 ? Math.max(0, (2 * C + 2 + N - H - X) / 2) : 0;
-            const labelTxt = `${formula} · M = ${mass.toFixed(1)} · k = ${Number.isInteger(kVal) ? kVal : kVal.toFixed(1)}`;
-            addTextItemToPage(Math.max(24, (minX + maxX) * 0.5 - 80), maxY + 26, labelTxt, { fontSize: 13, bold: true, color: '#0369a1' });
+            addTextItemToPage(Math.max(24, (minX + maxX) * 0.5 - 80), maxY + 26, `${formula} · M = ${mass.toFixed(1)} · k = ${Number.isInteger(kVal) ? kVal : kVal.toFixed(1)}`, { fontSize: 13, bold: true, color: '#0369a1' });
             stamped++;
         }
         if (stamped > 0) {
             if (typeof persistLibrary === 'function') persistLibrary();
             if (typeof renderAll === 'function') renderAll();
             notify(`🏷️ Đã dán nhãn Công thức · M · k cho ${stamped} phân tử!`);
-        } else {
-            notify('Hãy vẽ ít nhất 1 phân tử (từ 2 nguyên tử trở lên) để dán nhãn!');
         }
-    }
-
-    // -------------------------------------------------------------------------
-    // FEATURE 5: ZEN MODE & MULTI-PAGE A4 PDF EXPORT
-    // -------------------------------------------------------------------------
-    function toggleZenMode(force) {
-        const isZen = typeof force === 'boolean' ? force : !document.body.classList.contains('chemnote-zen-mode');
-        document.body.classList.toggle('chemnote-zen-mode', isZen);
-        let pill = document.getElementById('cnZenExitPill');
-        if (isZen && !pill) {
-            pill = document.createElement('button');
-            pill.id = 'cnZenExitPill';
-            pill.textContent = '✕ Thoát chế độ Tập trung (Alt+Z)';
-            pill.onclick = () => toggleZenMode(false);
-            document.body.appendChild(pill);
-        }
-        if (pill) pill.style.display = isZen ? 'block' : 'none';
-        setTimeout(() => { if (typeof resizeCanvas === 'function') resizeCanvas(); if (typeof renderAll === 'function') renderAll(); }, 60);
-        notify(isZen ? '🧘 Đã bật Chế độ Tập trung (Alt+Z để thoát)' : 'Đã thoát Chế độ Tập trung');
     }
 
     function exportNotebookToPDF() {
         const nb = typeof getActiveNotebook === 'function' ? getActiveNotebook() : null;
-        if (!nb || !Array.isArray(nb.pages) || !nb.pages.length) {
-            notify('Không có trang vở nào để xuất PDF!');
-            return;
-        }
-        const imgs = [];
-        const scale = 2;
-        nb.pages.forEach((pg) => {
+        if (!nb || !Array.isArray(nb.pages) || !nb.pages.length) return;
+        const imgs = [], scale = 2;
+        nb.pages.forEach(pg => {
             const cfg = typeof getPagePaperConfig === 'function' ? getPagePaperConfig(pg) : { width: 794, height: 1123, isDark: false };
             const pw = cfg.width || 794, ph = cfg.height || 1123;
             const c = document.createElement('canvas');
-            c.width = Math.round(pw * scale);
-            c.height = Math.round(ph * scale);
-            const g = c.getContext('2d');
-            g.scale(scale, scale);
+            c.width = Math.round(pw * scale); c.height = Math.round(ph * scale);
+            const g = c.getContext('2d'); g.scale(scale, scale);
             if (typeof drawPaperBackground === 'function') drawPaperBackground(g, pg);
             else { g.fillStyle = '#ffffff'; g.fillRect(0, 0, pw, ph); }
             const doc = pg.content || {};
             if (typeof drawPageContent === 'function') drawPageContent(g, doc, !!cfg.isDark);
-            else {
-                (doc.inkStrokes || []).forEach(st => { if (typeof drawSmoothInkStroke === 'function') drawSmoothInkStroke(g, st, !!cfg.isDark); });
-                if (typeof drawChemDocument === 'function') drawChemDocument(g, doc);
-            }
             imgs.push(c.toDataURL('image/png'));
         });
         const win = window.open('', '_blank');
-        if (!win) {
-            notify('Trình duyệt đang chặn cửa sổ in PDF — hãy cho phép Pop-up rồi bấm lại!');
-            return;
-        }
+        if (!win) { notify('Hãy cho phép Pop-up để mở cửa sổ in PDF!'); return; }
         win.document.write(`<!DOCTYPE html><html><head><title>${(nb.title || 'ChemNote').replace(/</g, '&lt;')} — PDF</title>
             <style>@page{size:A4;margin:0}body{margin:0;background:#111}img{display:block;width:210mm;height:auto;page-break-after:always;margin:0 auto;background:#fff}img:last-child{page-break-after:auto}</style>
-            </head><body>${imgs.map(src => `<img src="${src}">`).join('')}
-            <script>window.onload=function(){setTimeout(function(){window.print();},350);};<\/script></body></html>`);
+            </head><body>${imgs.map(src => `<img src="${src}">`).join('')}<script>window.onload=function(){setTimeout(function(){window.print();},350);};<\/script></body></html>`);
         win.document.close();
-        notify(`📄 Đã tạo bản in PDF A4 (${imgs.length} trang)! Chọn "Save as PDF" để lưu.`);
     }
 
-    // -------------------------------------------------------------------------
-    // FEATURE 10: 1-CLICK CHEMISTRY TEMPLATES (CHAIN / ION TABLE / MECHANISM)
-    // -------------------------------------------------------------------------
     function insertChemTemplate(kind) {
         const doc = typeof getDocState === 'function' ? getDocState() : null;
         if (!doc) return;
@@ -2164,83 +2452,50 @@
         if (!Array.isArray(doc.rxnArrows)) doc.rxnArrows = [];
         if (!Array.isArray(doc.inkStrokes)) doc.inkStrokes = [];
         const baseY = 170;
-
-        const addBoxStroke = (x, y, w, h, col = '#0284c7') => {
+        const addBox = (x, y, w, h, col = '#0284c7') => {
             doc.inkStrokes.push({
-                id: typeof genId === 'function' ? genId('ink') : ('ink_' + Date.now() + Math.random()),
+                id: 'tpl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
                 mode: 'ballpoint', penStyle: 'ballpoint', color: col, width: 2.0, opacity: 1,
                 snappedShape: { type: 'rect' },
                 points: [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }, { x, y }]
             });
         };
-
         if (kind === 'chain') {
-            const labels = ['Chất A', 'Chất B', 'Chất C', 'Sản phẩm D'];
-            labels.forEach((lbl, i) => {
+            ['Chất A', 'Chất B', 'Chất C', 'Sản phẩm D'].forEach((lbl, i) => {
                 const bx = 55 + i * 180;
-                addBoxStroke(bx, baseY, 110, 52, '#0284c7');
+                addBox(bx, baseY, 110, 52, '#0284c7');
                 addTextItemToPage(bx + 18, baseY + 18, lbl, { fontSize: 14, bold: true, color: '#0f172a' });
-                if (i < labels.length - 1) {
-                    doc.rxnArrows.push({
-                        id: typeof genId === 'function' ? genId('rxn') : ('rxn_' + Date.now() + i),
-                        x1: bx + 116, y1: baseY + 26, x2: bx + 174, y2: baseY + 26,
-                        type: 'normal', topText: `(${i + 1}) t°, xt`, botText: '', color: '#0f172a'
-                    });
-                }
+                if (i < 3) doc.rxnArrows.push({ id: 'rxn_' + Date.now() + i, x1: bx + 116, y1: baseY + 26, x2: bx + 174, y2: baseY + 26, type: 'normal', topText: `(${i + 1}) t°, xt`, botText: '', color: '#0f172a' });
             });
-            notify('🧪 Đã chèn khung Chuỗi Chuyển Hóa (A → B → C → D)!');
         } else if (kind === 'ion_table') {
-            const cols = ['Chất / Ion', 'Thuốc thử', 'Hiện tượng', 'PTHH minh họa'];
-            const colW = [130, 145, 195, 220];
-            let cx = 50;
-            const totalW = colW.reduce((a, b) => a + b, 0);
+            const cols = ['Chất / Ion', 'Thuốc thử', 'Hiện tượng', 'PTHH minh họa'], colW = [130, 145, 195, 220], totalW = 690;
             for (let r = 0; r <= 4; r++) {
-                const ry = baseY + r * 42;
-                doc.inkStrokes.push({
-                    id: typeof genId === 'function' ? genId('ink') : ('ink_h_' + r + '_' + Date.now()),
-                    mode: 'ballpoint', penStyle: 'ballpoint', color: r <= 1 ? '#0284c7' : '#64748b', width: r <= 1 ? 2.2 : 1.4, opacity: 1,
-                    snappedShape: { type: 'line' }, points: [{ x: 50, y: ry }, { x: 50 + totalW, y: ry }]
-                });
+                doc.inkStrokes.push({ id: 'ih_' + r + '_' + Date.now(), mode: 'ballpoint', penStyle: 'ballpoint', color: r <= 1 ? '#0284c7' : '#64748b', width: r <= 1 ? 2.2 : 1.4, opacity: 1, snappedShape: { type: 'line' }, points: [{ x: 50, y: baseY + r * 42 }, { x: 50 + totalW, y: baseY + r * 42 }] });
             }
-            for (let ci = 0; ci <= cols.length; ci++) {
-                doc.inkStrokes.push({
-                    id: typeof genId === 'function' ? genId('ink') : ('ink_v_' + ci + '_' + Date.now()),
-                    mode: 'ballpoint', penStyle: 'ballpoint', color: '#64748b', width: 1.4, opacity: 1,
-                    snappedShape: { type: 'line' }, points: [{ x: cx, y: baseY }, { x: cx, y: baseY + 168 }]
-                });
-                if (ci < cols.length) {
-                    addTextItemToPage(cx + 10, baseY + 13, cols[ci], { fontSize: 13, bold: true, color: '#0369a1' });
-                    cx += colW[ci];
-                }
+            let cx = 50;
+            for (let ci = 0; ci <= 4; ci++) {
+                doc.inkStrokes.push({ id: 'iv_' + ci + '_' + Date.now(), mode: 'ballpoint', penStyle: 'ballpoint', color: '#64748b', width: 1.4, opacity: 1, snappedShape: { type: 'line' }, points: [{ x: cx, y: baseY }, { x: cx, y: baseY + 168 }] });
+                if (ci < 4) { addTextItemToPage(cx + 10, baseY + 13, cols[ci], { fontSize: 13, bold: true, color: '#0369a1' }); cx += colW[ci]; }
             }
-            notify('📊 Đã chèn Bảng Nhận Biết Hóa Học (4 cột)!');
         } else if (kind === 'mechanism') {
-            const steps = ['Bước 1: Hoạt hóa / Tấn công nucleophin', 'Bước 2: Trạng thái trung gian (Cacbcation / Tứ diện)', 'Bước 3: Tách nhóm xuất → Sản phẩm chính'];
-            steps.forEach((st, idx) => {
+            ['Bước 1: Hoạt hóa / Tấn công nucleophin', 'Bước 2: Trạng thái trung gian', 'Bước 3: Tách nhóm xuất → Sản phẩm chính'].forEach((st, idx) => {
                 const sy = baseY + idx * 125;
-                addBoxStroke(55, sy, 680, 96, idx === 2 ? '#059669' : '#0284c7');
+                addBox(55, sy, 680, 96, idx === 2 ? '#059669' : '#0284c7');
                 addTextItemToPage(68, sy + 10, st, { fontSize: 13, bold: true, color: idx === 2 ? '#047857' : '#0369a1' });
             });
-            notify('🧬 Đã chèn Khung Cơ Chế Phản Ứng 3 bước!');
         }
         if (typeof persistLibrary === 'function') persistLibrary();
         if (typeof renderAll === 'function') renderAll();
+        notify('📐 Đã chèn mẫu khung Hóa học ra trang vở!');
     }
 
-    // -------------------------------------------------------------------------
-    // FEATURE 1: SMART RIGHT-CLICK CONTEXT MENU (ATOMS / BONDS / CANVAS)
-    // -------------------------------------------------------------------------
-    function hideContextMenu() {
-        const m = document.getElementById('cnContextMenu');
-        if (m) m.remove();
-    }
+    function hideContextMenu() { document.getElementById('cnContextMenu')?.remove(); }
 
     function openSmartContextMenu(clientX, clientY) {
         hideContextMenu();
         const doc = typeof getDocState === 'function' ? getDocState() : null;
         const pt = getCanvasLocalWorld(clientX, clientY);
         if (!doc || !pt) return;
-
         const hitAtom = typeof findNearestAtom === 'function' ? findNearestAtom(pt.x, pt.y, 18) : null;
         const hitBond = (!hitAtom && typeof findNearestBond === 'function') ? findNearestBond(pt.x, pt.y, 14) : null;
 
@@ -2262,35 +2517,17 @@
             menu.innerHTML = `<div class="cn-ctx-title">⚛ Nguyên tử: ${hitAtom.label || 'C'}</div><div class="cn-ctx-grid" id="cnCtxAtomGrid"></div>`;
             const grid = menu.querySelector('#cnCtxAtomGrid');
             ['C', 'O', 'N', 'S', 'OH', 'COOH', 'NO2', 'NH2', 'Cl', 'Br', 'OMe', 'Ph'].forEach(lbl => {
-                const b = document.createElement('button');
-                b.className = 'cn-ctx-chip';
-                b.textContent = lbl;
-                b.onclick = () => applyMutation(() => { hitAtom.label = lbl; });
-                grid.appendChild(b);
+                const b = document.createElement('button'); b.className = 'cn-ctx-chip'; b.textContent = lbl;
+                b.onclick = () => applyMutation(() => { hitAtom.label = lbl; }); grid.appendChild(b);
             });
-            const addRow = (txt, fn, danger = false) => {
-                const b = document.createElement('button');
-                b.className = 'cn-ctx-item' + (danger ? ' danger' : '');
-                b.textContent = txt;
-                b.onclick = fn;
-                menu.appendChild(b);
-            };
+            const addRow = (txt, fn, d = false) => { const b = document.createElement('button'); b.className = 'cn-ctx-item' + (d ? ' danger' : ''); b.textContent = txt; b.onclick = fn; menu.appendChild(b); };
             addRow('➕ Gắn điện tích (+)', () => applyMutation(() => { hitAtom.charge = (hitAtom.charge || 0) + 1; }));
             addRow('➖ Gắn điện tích (−)', () => applyMutation(() => { hitAtom.charge = (hitAtom.charge || 0) - 1; }));
             addRow('⬡ Gắn vòng Benzen vào đỉnh', () => { hideContextMenu(); if (typeof stampRingAt === 'function') stampRingAt(hitAtom.x, hitAtom.y, 'benzene'); });
-            addRow('🗑 Xóa nguyên tử này', () => applyMutation(() => {
-                doc.atoms = doc.atoms.filter(a => a.id !== hitAtom.id);
-                doc.bonds = doc.bonds.filter(b => b.a1 !== hitAtom.id && b.a2 !== hitAtom.id);
-            }), true);
+            addRow('🗑 Xóa nguyên tử này', () => applyMutation(() => { doc.atoms = doc.atoms.filter(a => a.id !== hitAtom.id); doc.bonds = doc.bonds.filter(b => b.a1 !== hitAtom.id && b.a2 !== hitAtom.id); }), true);
         } else if (hitBond) {
             menu.innerHTML = `<div class="cn-ctx-title">🔗 Liên kết (Bậc ${hitBond.order || 1})</div>`;
-            const addRow = (txt, fn, danger = false) => {
-                const b = document.createElement('button');
-                b.className = 'cn-ctx-item' + (danger ? ' danger' : '');
-                b.textContent = txt;
-                b.onclick = fn;
-                menu.appendChild(b);
-            };
+            const addRow = (txt, fn, d = false) => { const b = document.createElement('button'); b.className = 'cn-ctx-item' + (d ? ' danger' : ''); b.textContent = txt; b.onclick = fn; menu.appendChild(b); };
             addRow('— Liên kết Đơn (1)', () => applyMutation(() => { hitBond.order = 1; hitBond.stereo = null; }));
             addRow('═ Liên kết Đôi (2)', () => applyMutation(() => { hitBond.order = 2; hitBond.stereo = null; }));
             addRow('≡ Liên kết Ba (3)', () => applyMutation(() => { hitBond.order = 3; hitBond.stereo = null; }));
@@ -2301,32 +2538,18 @@
                 hideContextMenu();
                 if (a1 && a2 && typeof stampRingAt === 'function') stampRingAt((a1.x + a2.x) * 0.5, (a1.y + a2.y) * 0.5, 'benzene');
             });
-            addRow('🗑 Xóa liên kết này', () => applyMutation(() => {
-                doc.bonds = doc.bonds.filter(b => b.id !== hitBond.id);
-            }), true);
+            addRow('🗑 Xóa liên kết này', () => applyMutation(() => { doc.bonds = doc.bonds.filter(b => b.id !== hitBond.id); }), true);
         } else {
             menu.innerHTML = `<div class="cn-ctx-title">⚡ Thao tác nhanh ChemNote Pro</div>`;
-            const addRow = (txt, fn) => {
-                const b = document.createElement('button');
-                b.className = 'cn-ctx-item';
-                b.textContent = txt;
-                b.onclick = () => { hideContextMenu(); fn(); };
-                menu.appendChild(b);
-            };
-            addRow('📋 Copy ảnh PNG trong suốt (3×)', copyTransparentChemistryPNG);
-            addRow('✨ Nắn đẹp công thức (120°)', cleanUpChemStructure);
+            const addRow = (txt, fn) => { const b = document.createElement('button'); b.className = 'cn-ctx-item'; b.textContent = txt; b.onclick = () => { hideContextMenu(); fn(); }; menu.appendChild(b); };
+            addRow('⚛️ Công thức Lewis & VSEPR 3D', () => openLewisVseprModal());
+            addRow('📸 Chụp vùng màn hình (Chọn khung)', startRegionCaptureMode);
             addRow('🏷️ Dán nhãn Công thức · M · k', stampMolecularFormulaLabels);
-            addRow('🔍 Kính lúp viết chữ nhỏ', openZoomBox);
-            addRow(laserActive ? '⭕ Tắt Bút Laser' : '🔴 Bật Bút Laser trình chiếu', () => toggleLaserPointerMode());
-            addRow('🧘 Chế độ Tập trung (Zen)', () => toggleZenMode());
             addRow('📄 Xuất PDF cả quyển vở A4', exportNotebookToPDF);
         }
         document.body.appendChild(menu);
     }
 
-    // -------------------------------------------------------------------------
-    // PRO POWER TOOLS MODAL (ALL 10 FEATURES IN ONE CLEAN HUB)
-    // -------------------------------------------------------------------------
     function openChemProToolsModal() {
         let modal = document.getElementById('cnProToolsModal');
         if (!modal) {
@@ -2339,40 +2562,22 @@
                 <div onclick="event.stopPropagation()" class="help-modal-card w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
                     <div class="flex items-center justify-between px-4 py-3 border-b border-black/15">
                         <div>
-                            <div class="font-extrabold text-sm" style="color:var(--text-main);">⚡ Bộ Tiện Ích Pro ChemNote (v15.19.0)</div>
-                            <div class="text-[11px]" style="color:var(--text-muted);">10 công cụ tối ưu hóa việc vẽ Hóa học, viết chữ &amp; giảng dạy trên PC / iPad</div>
+                            <div class="font-extrabold text-sm" style="color:var(--text-main);">⚡ Bộ Tiện Ích Pro ChemNote (v15.20.0)</div>
+                            <div class="text-[11px]" style="color:var(--text-muted);">Lewis/VSEPR 3D, Auto-Subscript, Dán nhãn CTPT·M·k, Mẫu Hóa &amp; Xuất PDF A4</div>
                         </div>
                         <button onclick="document.getElementById('cnProToolsModal').classList.add('hidden')" class="w-8 h-8 rounded-lg text-sm font-bold" style="background:rgba(148,163,184,0.16);color:var(--text-main);">✕</button>
                     </div>
                     <div class="flex-1 overflow-y-auto p-4 space-y-3 text-xs">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <button type="button" id="cnBtnZoomBox" class="p-3 rounded-xl border border-sky-400/35 bg-sky-500/10 hover:bg-sky-500/20 text-left transition">
-                                <div class="font-extrabold text-sky-300">🔍 Kính Lúp Viết Chữ Nhỏ (Zoom Box)</div>
-                                <div class="text-[11px] text-slate-300 mt-0.5">Phóng to khung viết ở cạnh dưới, tự trượt ngang chuẩn GoodNotes.</div>
-                            </button>
-                            <button type="button" id="cnBtnCopyPng" class="p-3 rounded-xl border border-emerald-400/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-left transition">
-                                <div class="font-extrabold text-emerald-300">📋 Copy Ảnh PNG Nền Trong Suốt (3×)</div>
-                                <div class="text-[11px] text-slate-300 mt-0.5">Phím tắt Ctrl+Shift+C — dán thẳng vào Word, Slide, Zalo.</div>
-                            </button>
-                            <button type="button" id="cnBtnCleanUp" class="p-3 rounded-xl border border-amber-400/35 bg-amber-500/10 hover:bg-amber-500/20 text-left transition">
-                                <div class="font-extrabold text-amber-300">✨ Nắn Đẹp Công Thức (Clean Up 120°)</div>
-                                <div class="text-[11px] text-slate-300 mt-0.5">Phím tắt Ctrl+Shift+K — căn đều độ dài &amp; góc liên kết chuẩn ChemDraw.</div>
+                            <button type="button" id="cnBtnOpenLV" class="p-3 rounded-xl border border-sky-400/40 bg-sky-500/15 hover:bg-sky-500/25 text-left transition">
+                                <div class="font-extrabold text-sky-300">⚛️ Công Thức Lewis &amp; VSEPR 3D</div>
+                                <div class="text-[11px] text-slate-300 mt-0.5">Xem cặp e⁻ tự do, lai hóa, góc liên kết &amp; chèn hình không gian ra vở.</div>
                             </button>
                             <button type="button" id="cnBtnFormulaTag" class="p-3 rounded-xl border border-indigo-400/35 bg-indigo-500/10 hover:bg-indigo-500/20 text-left transition">
                                 <div class="font-extrabold text-indigo-300">🏷️ Dán Nhãn CTPT · M · Độ Bất Bão Hòa (k)</div>
-                                <div class="text-[11px] text-slate-300 mt-0.5">Tự tính CₓHᵧO𝓏, M (g/mol), k và dán nhãn ngay dưới hình vẽ.</div>
-                            </button>
-                            <button type="button" id="cnBtnLaser" class="p-3 rounded-xl border border-rose-400/35 bg-rose-500/10 hover:bg-rose-500/20 text-left transition">
-                                <div class="font-extrabold text-rose-300">🔴 Bút Laser Trình Chiếu (Tự Tan Sau 2s)</div>
-                                <div class="text-[11px] text-slate-300 mt-0.5">Khoanh chỉ nổi bật khi dạy học / quay video, không làm bẩn vở.</div>
-                            </button>
-                            <button type="button" id="cnBtnZenPdf" class="p-3 rounded-xl border border-purple-400/35 bg-purple-500/10 hover:bg-purple-500/20 text-left transition">
-                                <div class="font-extrabold text-purple-300">🧘 Chế Độ Tập Trung (Zen Mode · Alt+Z)</div>
-                                <div class="text-[11px] text-slate-300 mt-0.5">Ẩn toàn bộ thanh thừa để trang giấy rộng tối đa 100%.</div>
+                                <div class="text-[11px] text-slate-300 mt-0.5">Tự tính CₓHᵧO𝓏, M (g/mol), k và dán nhãn ngay dưới phân tử.</div>
                             </button>
                         </div>
-
-                        <!-- Auto-Subscript Chemistry Text Box -->
                         <div class="p-3 rounded-xl border border-sky-400/30 bg-slate-900/60 space-y-2">
                             <div class="font-extrabold text-sky-300">⚗️ Gõ Phương Trình / Công Thức Tự Động Chỉ Số (Auto-Subscript)</div>
                             <div class="flex gap-2">
@@ -2381,8 +2586,6 @@
                             </div>
                             <div id="cnAutoSubPreview" class="text-xs font-bold text-emerald-300 min-h-[18px]">Xem trước: H₂SO₄ + BaCl₂ → BaSO₄ + 2HCl</div>
                         </div>
-
-                        <!-- 1-Click Chem Templates + Multi-Page PDF -->
                         <div class="p-3 rounded-xl border border-white/10 bg-slate-900/50 space-y-2">
                             <div class="font-extrabold text-amber-300">📐 Mẫu Khung Hóa Học 1-Chạm &amp; Xuất PDF A4</div>
                             <div class="flex flex-wrap gap-2">
@@ -2392,35 +2595,27 @@
                                 <button type="button" id="cnBtnPdfExport" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px]">📄 Xuất PDF Nguyên Quyển Vở</button>
                             </div>
                         </div>
-
-                        <div class="text-[11px] text-slate-400 px-1">
-                            💡 <b>Mẹo PC:</b> Bấm <b>Chuột phải</b> trực tiếp lên nguyên tử / liên kết để đổi nhanh bậc liên kết, nhóm chức &amp; ghép vòng; rê chuột công cụ <b>Vòng</b> gần vòng cũ sẽ hiện <b>Bóng mờ xem trước</b>!
+                        <div class="text-[11px] text-slate-400 px-1 space-y-0.5">
+                            <div>💡 <b>Chạm 2 lần (Double-tap)</b> vào màn hình: tự động căn chỉnh đẹp công thức 120°!</div>
+                            <div>💡 <b>Thanh Tools chính:</b> đã tích hợp sẵn nút <b>🔍 Kính lúp</b>, <b>📸 Chụp vùng</b> và <b>🔴 Laser chỉnh thời gian tự tan</b>.</div>
                         </div>
                     </div>
                 </div>
             `;
             document.body.appendChild(modal);
-
             const closeAnd = (fn) => () => { modal.classList.add('hidden'); fn(); };
-            document.getElementById('cnBtnZoomBox').onclick = closeAnd(openZoomBox);
-            document.getElementById('cnBtnCopyPng').onclick = closeAnd(copyTransparentChemistryPNG);
-            document.getElementById('cnBtnCleanUp').onclick = closeAnd(cleanUpChemStructure);
+            document.getElementById('cnBtnOpenLV').onclick = closeAnd(() => openLewisVseprModal());
             document.getElementById('cnBtnFormulaTag').onclick = closeAnd(stampMolecularFormulaLabels);
-            document.getElementById('cnBtnLaser').onclick = closeAnd(() => toggleLaserPointerMode());
-            document.getElementById('cnBtnZenPdf').onclick = closeAnd(() => toggleZenMode());
             document.getElementById('cnTplChain').onclick = closeAnd(() => insertChemTemplate('chain'));
             document.getElementById('cnTplIon').onclick = closeAnd(() => insertChemTemplate('ion_table'));
             document.getElementById('cnTplMech').onclick = closeAnd(() => insertChemTemplate('mechanism'));
             document.getElementById('cnBtnPdfExport').onclick = closeAnd(exportNotebookToPDF);
-
             const subIn = document.getElementById('cnAutoSubInput');
             const subPrev = document.getElementById('cnAutoSubPreview');
-            subIn.addEventListener('input', () => {
-                subPrev.textContent = 'Xem trước: ' + (formatChemFormulaText(subIn.value) || '...');
-            });
+            subIn.addEventListener('input', () => { subPrev.textContent = 'Xem trước: ' + (formatChemFormulaText(subIn.value) || '...'); });
             document.getElementById('cnAutoSubInsertBtn').onclick = () => {
                 const formatted = formatChemFormulaText(subIn.value);
-                if (!formatted) { notify('Hãy nhập công thức trước!'); return; }
+                if (!formatted) return;
                 if (typeof saveHistorySnapshot === 'function') saveHistorySnapshot();
                 addTextItemToPage(110, 180, formatted, { fontSize: 16, bold: true });
                 if (typeof persistLibrary === 'function') persistLibrary();
@@ -2432,13 +2627,8 @@
         modal.classList.remove('hidden');
     }
 
-    // -------------------------------------------------------------------------
-    // RENDER OVERLAY HOOK (GHOST RING + LASER TRAIL + ZOOM BOX TARGET)
-    // -------------------------------------------------------------------------
     window.renderChemNoteProOverlays = function (targetCtx) {
         if (!targetCtx) return;
-
-        // 1. Ghost Ring Preview when hovering with Ring Tool
         if (window.unifiedTool === 'chem_ring' && ghostHoverPos && !(typeof isDrawing !== 'undefined' && isDrawing)) {
             const rType = typeof activeRingType !== 'undefined' ? activeRingType : 'benzene';
             const ghost = computeGhostRingPreview(ghostHoverPos.x, ghostHoverPos.y, rType);
@@ -2467,8 +2657,6 @@
                 targetCtx.restore();
             }
         }
-
-        // 2. Zoom Box target rectangle on main page
         if (zoomBoxState.open) {
             targetCtx.save();
             targetCtx.strokeStyle = '#0ea5e9';
@@ -2480,33 +2668,8 @@
             targetCtx.setLineDash([]);
             targetCtx.restore();
         }
-
-        // 3. Presentation Laser Pointer glowing fading trail
-        if (laserPoints.length > 1) {
-            const now = performance.now();
-            targetCtx.save();
-            targetCtx.lineCap = 'round';
-            targetCtx.lineJoin = 'round';
-            for (let i = 1; i < laserPoints.length; i++) {
-                const p0 = laserPoints[i - 1], p1 = laserPoints[i];
-                if (p1.break) continue;
-                const age = now - p1.t;
-                const alpha = Math.max(0, 1 - age / 1800);
-                if (alpha <= 0.01) continue;
-                targetCtx.strokeStyle = `rgba(244, 63, 94, ${alpha * 0.38})`;
-                targetCtx.lineWidth = 10 * alpha + 2;
-                targetCtx.beginPath(); targetCtx.moveTo(p0.x, p0.y); targetCtx.lineTo(p1.x, p1.y); targetCtx.stroke();
-                targetCtx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.92})`;
-                targetCtx.lineWidth = 3 * alpha + 0.8;
-                targetCtx.beginPath(); targetCtx.moveTo(p0.x, p0.y); targetCtx.lineTo(p1.x, p1.y); targetCtx.stroke();
-            }
-            targetCtx.restore();
-        }
     };
 
-    // -------------------------------------------------------------------------
-    // CANVAS & KEYBOARD EVENT WIRING
-    // -------------------------------------------------------------------------
     function bindProEvents() {
         const cv = document.getElementById('chemCanvas');
         if (!cv) return;
@@ -2516,62 +2679,51 @@
             openSmartContextMenu(e.clientX, e.clientY);
         });
 
+        // Double-click / Double-tap anywhere on canvas -> Auto Clean Up Structure (120°)!
+        cv.addEventListener('dblclick', (e) => {
+            if (window.unifiedTool === 'chem_text' || window.unifiedTool === 'pen_laser') return;
+            const doc = typeof getDocState === 'function' ? getDocState() : null;
+            if (doc && Array.isArray(doc.bonds) && doc.bonds.length > 0) {
+                cleanUpChemStructure();
+            }
+        });
+        let lastTapTs = 0, lastTapX = 0, lastTapY = 0;
+        cv.addEventListener('touchend', (e) => {
+            if (e.changedTouches.length !== 1 || window.unifiedTool === 'chem_text' || window.unifiedTool === 'pen_laser') return;
+            const t = e.changedTouches[0];
+            const now = Date.now();
+            if ((now - lastTapTs) < 320 && Math.hypot(t.clientX - lastTapX, t.clientY - lastTapY) < 28) {
+                lastTapTs = 0;
+                const doc = typeof getDocState === 'function' ? getDocState() : null;
+                if (doc && Array.isArray(doc.bonds) && doc.bonds.length > 0) cleanUpChemStructure();
+            } else {
+                lastTapTs = now; lastTapX = t.clientX; lastTapY = t.clientY;
+            }
+        }, { passive: true });
+
         cv.addEventListener('pointermove', (e) => {
             if (window.unifiedTool === 'chem_ring') {
                 const pt = getCanvasLocalWorld(e.clientX, e.clientY);
-                if (pt) {
-                    ghostHoverPos = pt;
-                    if (typeof renderAll === 'function') renderAll();
-                }
+                if (pt) { ghostHoverPos = pt; if (typeof renderAll === 'function') renderAll(); }
             } else if (ghostHoverPos) {
                 ghostHoverPos = null;
             }
-            if (laserActive && laserDrawing) {
-                e.stopImmediatePropagation();
-                const pt = getCanvasLocalWorld(e.clientX, e.clientY);
-                if (pt) {
-                    laserPoints.push({ x: pt.x, y: pt.y, t: performance.now(), break: false });
-                    if (!laserRafId) laserRafId = requestAnimationFrame(pumpLaserAnimation);
-                }
-            }
         }, true);
 
-        cv.addEventListener('pointerdown', (e) => {
-            hideContextMenu();
-            if (laserActive && e.button === 0) {
-                e.preventDefault();
-                e.stopImmediatePropagation();
-                laserDrawing = true;
-                const pt = getCanvasLocalWorld(e.clientX, e.clientY);
-                if (pt) {
-                    laserPoints.push({ x: pt.x, y: pt.y, t: performance.now(), break: true });
-                    if (!laserRafId) laserRafId = requestAnimationFrame(pumpLaserAnimation);
-                }
-            }
-        }, true);
-
-        window.addEventListener('pointerup', () => { laserDrawing = false; });
+        cv.addEventListener('pointerdown', () => { hideContextMenu(); hideLaserFadePopover(); }, true);
         window.addEventListener('click', (e) => {
             if (!e.target.closest || !e.target.closest('#cnContextMenu')) hideContextMenu();
+            if (!e.target.closest || (!e.target.closest('#cnLaserFadePopover') && !e.target.closest('#sp-laser'))) hideLaserFadePopover();
         });
-
         window.addEventListener('keydown', (e) => {
             const tag = (e.target && e.target.tagName || '').toUpperCase();
             if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-            if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === 'KeyC') {
-                e.preventDefault();
-                copyTransparentChemistryPNG();
-            } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === 'KeyK') {
-                e.preventDefault();
-                cleanUpChemStructure();
-            } else if (e.altKey && e.code === 'KeyZ') {
-                e.preventDefault();
-                toggleZenMode();
-            } else if (e.code === 'Escape') {
+            if (e.code === 'Escape') {
                 hideContextMenu();
-                if (laserActive) toggleLaserPointerMode(false);
-                if (document.body.classList.contains('chemnote-zen-mode')) toggleZenMode(false);
+                hideLaserFadePopover();
+                cancelRegionCapture();
                 document.getElementById('cnProToolsModal')?.classList.add('hidden');
+                document.getElementById('cnLewisVseprModal')?.classList.add('hidden');
             }
         });
     }
@@ -2579,16 +2731,14 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindProEvents);
     else bindProEvents();
 
-    // Expose globals cleanly
+    window.handleLaserToolWithFade = handleLaserToolWithFade;
+    window.toggleZoomBoxFromToolbar = toggleZoomBoxFromToolbar;
+    window.startRegionCaptureMode = startRegionCaptureMode;
+    window.openLewisVseprModal = openLewisVseprModal;
     window.openChemProToolsModal = openChemProToolsModal;
-    window.copyTransparentChemistryPNG = copyTransparentChemistryPNG;
     window.cleanUpChemStructure = cleanUpChemStructure;
     window.stampMolecularFormulaLabels = stampMolecularFormulaLabels;
-    window.toggleZenMode = toggleZenMode;
     window.exportNotebookToPDF = exportNotebookToPDF;
-    window.openZoomBox = openZoomBox;
-    window.closeZoomBox = closeZoomBox;
-    window.toggleLaserPointerMode = toggleLaserPointerMode;
     window.insertChemTemplate = insertChemTemplate;
     window.formatChemFormulaText = formatChemFormulaText;
 })();

@@ -5,8 +5,17 @@
 function startLaserLoop() {
     if (laserAnimFrame) return;
     const tick = () => {
+        const fadeMs = (typeof window !== 'undefined' && typeof window.chemLaserFadeMs === 'number') ? window.chemLaserFadeMs : 2500;
+        if (fadeMs > 0 && Array.isArray(laserStrokes) && laserStrokes.length > 0) {
+            const now = performance.now();
+            for (let i = laserStrokes.length - 1; i >= 0; i--) {
+                if ((now - (laserStrokes[i].createdAt || 0)) >= fadeMs) {
+                    laserStrokes.splice(i, 1);
+                }
+            }
+        }
         renderAll();
-        if (currentLaserStroke) {
+        if (currentLaserStroke || (fadeMs > 0 && Array.isArray(laserStrokes) && laserStrokes.length > 0)) {
             laserAnimFrame = requestAnimationFrame(tick);
         } else {
             laserAnimFrame = null;
@@ -1556,13 +1565,24 @@ function drawPageContentOnContext(c, doc, page, isInteractiveActivePage, isAudie
         c.restore();
     }
 
-    // 11. Bút Laser thuyết trình (Giữ nét đến khi đổi bút — 3 lớp neon không dùng shadowBlur tiết kiệm GPU)
+    // 11. Bút Laser thuyết trình (Hỗ trợ tự mờ tan theo thời gian tùy chỉnh chemLaserFadeMs hoặc giữ nét vĩnh viễn)
     if (isInteractiveActivePage && (laserStrokes.length || currentLaserStroke)) {
+        const fadeMs = (typeof window !== 'undefined' && typeof window.chemLaserFadeMs === 'number') ? window.chemLaserFadeMs : 2500;
+        const nowLaser = performance.now();
         const allLaser = currentLaserStroke ? [...laserStrokes, currentLaserStroke] : laserStrokes;
         allLaser.forEach(ls => {
             if (!ls.points || ls.points.length < 2) return;
+            let alpha = 1;
+            if (fadeMs > 0 && ls !== currentLaserStroke) {
+                const age = nowLaser - (ls.createdAt || nowLaser);
+                if (age >= fadeMs) return;
+                const holdPortion = fadeMs * 0.55;
+                if (age > holdPortion) {
+                    alpha = Math.max(0, 1 - (age - holdPortion) / Math.max(1, fadeMs - holdPortion));
+                }
+            }
             c.save();
-            c.globalAlpha = 1;
+            c.globalAlpha = alpha;
             c.lineCap = 'round'; c.lineJoin = 'round';
             c.beginPath();
             c.moveTo(ls.points[0].x, ls.points[0].y);
