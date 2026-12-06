@@ -21,7 +21,7 @@ function isBatterySaverActive() {
 
 function getSharpDpr() {
     const raw = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
-    const cap = isBatterySaverActive() ? 1.5 : 2;
+    const cap = isBatterySaverActive() ? 1.75 : 2;
     return Math.min(cap, Math.max(1, raw));
 }
 
@@ -402,50 +402,92 @@ function drawPaperBackground(c, pageOrTpl) {
 }
 
 function computeNotewiseInkWidth(style, baseW, dirX, dirY, speedPxPerMs, pressure, sArc, totalLen, nibAngleDeg, hasStrokeP, isLiveStroke = false, fountainContrast = 1.0) {
-    const spd = Number.isFinite(speedPxPerMs) ? Math.max(0.06, Math.min(2.2, speedPxPerMs)) : 0.36;
+    const spd = Number.isFinite(speedPxPerMs) ? Math.max(0.05, Math.min(2.2, speedPxPerMs)) : 0.36;
     const contrast = Number.isFinite(Number(fountainContrast)) ? Math.max(0.35, Math.min(1.35, Number(fountainContrast))) : 1.0;
     let widthMul = 1.0;
 
     if (style === 'fountain') {
+        // Bút máy Thanh–Đậm chuẩn chữ viết tay Việt (giống mẫu "CĐ2: Tính chất hoá học của kim loại"):
+        // 1. Góc ngòi nghiêng tự nhiên (~22°): nét kéo xuống (↓/↙) đậm nổi bật (1.44x), nét ngang mảnh vừa (0.68x), nét đưa lên (↑/↗) thanh mảnh sắc nét (0.45x)
         let dirW;
         if (nibAngleDeg === 35) {
             const ang = Math.atan2(dirY, dirX);
             const ob = Math.abs(Math.sin(ang + 0.6109));
             const obS = ob * ob * (3 - 2 * ob);
-            dirW = 0.38 + obS * 1.12;
+            dirW = 0.46 + obS * 0.98;
         } else {
-            // Bút máy Calligraphy chuẩn Samsung Notes / GoodNotes:
-            // Trục nghiêng tự nhiên chữ viết tay Việt (~18°): nét kéo xuống đậm đầy mực (1.52x), nét ngang vừa gọn (0.62x), nét đưa lên thanh mảnh sắc nét (0.36x)
-            const downProj = Math.max(-1, Math.min(1, dirY * 0.95 - dirX * 0.31));
+            const downProj = Math.max(-1, Math.min(1, dirY * 0.93 - dirX * 0.36));
             if (downProj >= 0) {
                 const s = downProj * downProj * (3 - 2 * downProj);
-                dirW = 0.62 + 0.90 * s;
+                dirW = 0.68 + 0.76 * s; // 0.68 (ngang) -> 1.44 (kéo xuống đậm)
             } else {
                 const a = -downProj;
                 const s = a * a * (3 - 2 * a);
-                dirW = 0.62 - 0.26 * s;
+                dirW = 0.68 - 0.23 * s; // 0.68 (ngang) -> 0.45 (đưa lên thanh mảnh)
             }
         }
-        // Áp dụng thanh chỉnh Độ tương phản Thanh – Đậm (quanh trục 0.90)
-        dirW = 0.90 + (dirW - 0.90) * contrast;
-        // Điều tiết tốc độ nhẹ tay để nét kéo xuống nhanh vẫn giữ trọn độ đậm thanh lịch
-        const velNorm = Math.min(1, Math.max(0, (spd - 0.16) / 1.45));
+
+        // 2. Hỗ trợ vận tốc nhẹ (kéo nhanh hơi thanh hơn, kéo chậm đầy mực hơn)
+        const velNorm = Math.min(1, Math.max(0, (spd - 0.14) / 1.40));
         const vEase = velNorm * velNorm * (3 - 2 * velNorm);
-        const velW = 1.06 - vEase * 0.18;
+        const velW = 1.07 - vEase * 0.16;
+
+        // 3. Hỗ trợ lực nhấn Apple Pencil / Stylus mượt mà
+        let pressW = 1.0;
+        if (hasStrokeP && typeof pressure === 'number' && Number.isFinite(pressure)) {
+            const pNorm = Math.max(0.12, Math.min(0.94, pressure));
+            pressW = 0.88 + Math.pow(pNorm, 0.82) * 0.26;
+        }
+
+        // Áp dụng thanh chỉnh Độ tương phản Thanh – Đậm (quanh trục 0.92)
+        const rawCombined = dirW * velW * pressW;
+        let styledW = 0.92 + (rawCombined - 0.92) * contrast;
+
+        // 4. Vuốt nhẹ đầu nét (6px) và đuôi nét (8px) cho tự nhiên, thanh thoát
+        let tipEase = 1.0;
+        if (!isLiveStroke && totalLen > 14) {
+            if (sArc < 6.0) {
+                const u = Math.max(0, sArc / 6.0);
+                tipEase = 0.78 + 0.22 * (u * u * (3 - 2 * u));
+            } else if ((totalLen - sArc) < 8.0) {
+                const u = Math.max(0, (totalLen - sArc) / 8.0);
+                tipEase = 0.68 + 0.32 * (u * u * (3 - 2 * u));
+            }
+        }
+        widthMul = styledW * tipEase;
+    } else if (style === 'ballpoint') {
+        // Bút bi cao cấp: nét tròn mượt, phản hồi lực nhấn bút thực tế + nhẹ theo tốc độ, vuốt đầu/đuôi thanh thoát
+        const velNorm = Math.min(1, Math.max(0, (spd - 0.12) / 1.55));
+        const vEase = velNorm * velNorm * (3 - 2 * velNorm);
+        const velW = 1.06 - vEase * 0.17; // 1.06 (viết chậm) -> 0.89 (đưa nhanh)
+
         let pressW = 1.0;
         if (hasStrokeP && typeof pressure === 'number' && Number.isFinite(pressure)) {
             const pNorm = Math.max(0.08, Math.min(0.96, pressure));
-            // Lực nhấn Apple Pencil / Stylus bổ trợ mượt (0.78..1.22), viết nhẹ vẫn sắc thanh-đậm rõ ràng
-            pressW = 0.78 + Math.pow(pNorm, 0.78) * 0.44;
+            pressW = 0.72 + Math.pow(pNorm, 0.78) * 0.48; // 0.78x -> 1.18x khi có bút cảm ứng lực
         }
-        widthMul = dirW * velW * pressW;
+
+        let tipEase = 1.0;
+        if (totalLen > 10) {
+            if (sArc < 4.5) {
+                const u = Math.max(0, sArc / 4.5);
+                tipEase = 0.82 + 0.18 * (u * u * (3 - 2 * u));
+            } else if (!isLiveStroke && (totalLen - sArc) < 6.5) {
+                const u = Math.max(0, (totalLen - sArc) / 6.5);
+                tipEase = 0.74 + 0.26 * (u * u * (3 - 2 * u));
+            }
+        }
+        widthMul = velW * pressW * tipEase;
+        const bpMin = Math.max(0.55, baseW * 0.62);
+        const bpMax = Math.max(1.5, baseW * 1.24);
+        return Math.max(bpMin, Math.min(bpMax, baseW * widthMul));
     } else if (style === 'brush') {
         widthMul = 1.0;
     }
 
-    // Giữ đầu/cuối nét tròn đầy tự nhiên, cho phép nét đưa lên thanh mảnh (0.32x) và nét kéo xuống đậm nổi bật (1.68x)
-    const minFloor = Math.max(0.45, baseW * 0.32);
-    const maxCeil = Math.max(1.8, baseW * 1.68);
+    // Biên độ thanh–đậm chuẩn chữ viết tay đẹp (0.42x .. 1.48x): nét lên thanh rõ, nét xuống đậm đẹp, không bị phồng cục
+    const minFloor = Math.max(0.50, baseW * 0.42);
+    const maxCeil = Math.max(1.8, baseW * 1.48);
     return Math.max(minFloor, Math.min(maxCeil, baseW * widthMul));
 }
 
@@ -594,23 +636,21 @@ function drawSmoothInkStroke(c, st, paperIsDark = false) {
 
     c.strokeStyle = col;
     c.fillStyle = col;
-    c.lineCap = 'round';
+    c.lineCap = (st.mode === 'highlighter') ? 'butt' : 'round';
     c.lineJoin = 'round';
     if (st.mode === 'highlighter') {
-        const rawHlA = Math.max(0.15, Math.min(0.75, typeof st.hlAlpha === 'number' ? st.hlAlpha : 0.50));
+        const rawHlA = Math.max(0.15, Math.min(0.75, typeof st.hlAlpha === 'number' ? st.hlAlpha : 0.45));
         const lum = getHexColorLuminance(col);
         if (!paperIsDark && lum >= 0.52) {
-            // Hòa trộn Multiply chuẩn Notewise/Goodnotes: giữ chữ đen 100% sắc nét, màu dạ quang sáng rực không dìm chữ!
+            // Bút dạ quang Kilonotes: đầu bằng (butt), hòa trộn Multiply, độ mờ dịu (~0.35) giữ chữ đen 100% sắc nét!
             c.globalCompositeOperation = 'multiply';
-            c.globalAlpha = Math.max(0.28, Math.min(0.92, rawHlA * 1.48));
+            c.globalAlpha = Math.max(0.24, Math.min(0.65, rawHlA * 0.80));
         } else if (!paperIsDark) {
-            // Phòng trường hợp nét dạ quang cũ/màu tối: tự hạ độ đục nhẹ & vẽ dưới lớp chữ để không bao giờ lem chữ đen
             c.globalCompositeOperation = 'source-over';
-            c.globalAlpha = Math.max(0.14, Math.min(0.38, rawHlA * 0.62));
+            c.globalAlpha = Math.max(0.14, Math.min(0.35, rawHlA * 0.58));
         } else {
-            // Giấy tối: giữ độ trong dịu & nằm dưới chữ sáng
             c.globalCompositeOperation = 'source-over';
-            c.globalAlpha = Math.max(0.20, Math.min(0.55, rawHlA * 0.72));
+            c.globalAlpha = Math.max(0.20, Math.min(0.45, rawHlA * 0.65));
         }
     } else {
         c.globalAlpha = baseOp;
@@ -625,10 +665,13 @@ function drawSmoothInkStroke(c, st, paperIsDark = false) {
     }
 
     const style = st.penStyle || 'ballpoint';
-    // Chỉ duy nhất Bút máy (fountain) có nét thanh – đậm; Bút bi (ballpoint), Bút lông & Nét đứt luôn đều nét 100%
-    const isCalligraphic = style === 'fountain' && st.mode !== 'highlighter' && !st.snappedShape && baseOp >= 0.985;
+    // Bút bi (ballpoint) & Bút máy (fountain) đều dùng bộ vẽ Quadratic Bézier biến thiên độ dày mượt ngay từ đầu
+    const isCalligraphic = (style === 'fountain' || style === 'ballpoint') && st.mode !== 'highlighter' && !st.snappedShape && baseOp >= 0.985;
 
     if (isCalligraphic) {
+        // BÚT MÁY CHUẨN KILONOTES / GOODNOTES — VẼ BẰNG QUADRATIC BÉZIER BIẾN THIÊN ĐỘ DÀY LIỀN MẠCH:
+        // - KHÔNG sửa dáng chữ, giữ nguyên 100% đường nét mềm mại người dùng viết (y hệt Bút bi).
+        // - KHÔNG dùng dải đa giác L/R nên TUYỆT ĐỐI KHÔNG BAO GIỜ BỊ TÁCH ĐOẠN, HỞ MỰC HAY XOẮN CỤC!
         const isLiveStroke = !!st.liveTip || (typeof currentInkStroke !== 'undefined' && st === currentInkStroke);
         const nibDeg = (st.nibAngle === 35 || st.nibAngle === 90)
             ? st.nibAngle
@@ -637,257 +680,143 @@ function drawSmoothInkStroke(c, st, paperIsDark = false) {
             ? st.fountainContrast
             : ((typeof appLibrary !== 'undefined' && typeof appLibrary?.fountainContrast === 'number') ? appLibrary.fountainContrast : 1.0);
         const hasStrokeP = !!st.hasPressure;
-        const cacheKey = !isLiveStroke && strokeRibbonCache
-            ? (pts.length + '|' + baseW + '|' + style + '|' + nibDeg + '|' + fContrast.toFixed(2) + '|' + (hasStrokeP ? 1 : 0))
-            : '';
-        if (cacheKey) {
-            const cachedRibbon = strokeRibbonCache.get(st);
-            if (cachedRibbon && cachedRibbon.key === cacheKey) {
-                renderRibbonSegsOnCtx(c, cachedRibbon.segs, cachedRibbon.path2d);
-                c.restore();
-                return;
-            }
-        }
 
-        // 1. Khử điểm trùng theo chiều dài cung — bảo toàn tuyệt đối mọi góc nhọn (tam giác, vuông, ngũ/lục giác) & đầu/đuôi nét
-        const minCtrlDist = Math.max(1.0, Math.min(2.2, baseW * 0.55));
+        // 1. Khử điểm trùng siêu sát (< 0.8px) — giữ nguyên 100% dáng chữ gốc
         const ctrlPts = [{ ...pts[0] }];
         for (let i = 1; i < pts.length - 1; i++) {
             const prev = ctrlPts[ctrlPts.length - 1];
-            const dPrev = Math.hypot(pts[i].x - prev.x, pts[i].y - prev.y);
-            const v1x = pts[i].x - pts[i - 1].x, v1y = pts[i].y - pts[i - 1].y;
-            const v2x = pts[i + 1].x - pts[i].x, v2y = pts[i + 1].y - pts[i].y;
-            const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
-            const isSharpRaw = l1 > 0.8 && l2 > 0.8 && ((v1x * v2x + v1y * v2y) / (l1 * l2)) < 0.62;
-            if (dPrev >= minCtrlDist || isSharpRaw) {
+            if (Math.hypot(pts[i].x - prev.x, pts[i].y - prev.y) >= 0.8) {
                 ctrlPts.push({ ...pts[i] });
             }
         }
         ctrlPts.push({ ...pts[pts.length - 1] });
         const nPts = ctrlPts.length;
 
-        const isCusp = new Array(nPts).fill(false);
-        for (let i = 1; i < nPts - 1; i++) {
-            const v1x = ctrlPts[i].x - ctrlPts[i - 1].x, v1y = ctrlPts[i].y - ctrlPts[i - 1].y;
-            const v2x = ctrlPts[i + 1].x - ctrlPts[i].x, v2y = ctrlPts[i + 1].y - ctrlPts[i].y;
-            const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
-            if (l1 > 1.2 && l2 > 1.2 && ((v1x * v2x + v1y * v2y) / (l1 * l2)) < 0.58) {
-                isCusp[i] = true;
-            }
-        }
-        if (nPts >= 4 && !st._preSmoothed) {
-            // Chỉ làm mượt rất nhẹ khi chưa qua beautifyInkStrokePoints, tuyệt đối không làm tròn góc nhọn hay tụt đầu/đuôi
-            const tPasses = isLiveStroke ? [0.18] : [0.22, -0.10];
-            for (let pass = 0; pass < tPasses.length; pass++) {
-                const fac = tPasses[pass];
-                const snap = ctrlPts.map(q => ({ x: q.x, y: q.y }));
-                for (let i = 2; i < nPts - 2; i++) {
-                    if (isCusp[i]) continue;
-                    const a = snap[i - 1], b = snap[i], d = snap[i + 1];
-                    const la = Math.hypot(b.x - a.x, b.y - a.y);
-                    const lb = Math.hypot(d.x - b.x, d.y - b.y);
-                    const ls = la + lb;
-                    if (ls < 0.05) continue;
-                    const tx0 = (a.x * lb + d.x * la) / ls;
-                    const ty0 = (a.y * lb + d.y * la) / ls;
-                    ctrlPts[i].x = b.x + (tx0 - b.x) * fac;
-                    ctrlPts[i].y = b.y + (ty0 - b.y) * fac;
-                }
-            }
-        }
-
-        // 2. Tính tốc độ cửa sổ trượt (>= 5.5px / >= 3ms) & áp lực mượt 2 chiều
-        const ptSpeeds = new Array(nPts).fill(0.36);
-        const ptPress = new Array(nPts).fill(0.42);
-        const cumPtS = new Array(nPts).fill(0);
-        for (let i = 0; i < nPts; i++) {
-            const rawPi = (typeof ctrlPts[i].p === 'number' && Number.isFinite(ctrlPts[i].p) && ctrlPts[i].p > 0.01)
-                ? ctrlPts[i].p : (i > 0 ? ptPress[i - 1] : 0.38);
-            ptPress[i] = rawPi;
-            if (i > 0) {
-                cumPtS[i] = cumPtS[i - 1] + Math.hypot(ctrlPts[i].x - ctrlPts[i - 1].x, ctrlPts[i].y - ctrlPts[i - 1].y);
-            }
-        }
-        if (nPts >= 3 && hasStrokeP) {
-            // Giữ lực ở đầu và cuối nét ổn định khi nhấc bút, tránh bị tụt lực làm bé đuôi nét
-            if (ptPress[0] < ptPress[1] * 0.85) ptPress[0] = ptPress[1];
-            if (ptPress[nPts - 1] < ptPress[nPts - 2] * 0.85) ptPress[nPts - 1] = ptPress[nPts - 2];
-        }
-        for (let i = 1; i < nPts; i++) {
-            let j = i - 1;
-            while (j > 0 && (cumPtS[i] - cumPtS[j]) < 5.5 && (i - j) < 5) j--;
-            const ds = cumPtS[i] - cumPtS[j];
-            const t0 = ctrlPts[j].t, t1 = ctrlPts[i].t;
-            if (typeof t0 === 'number' && typeof t1 === 'number' && (t1 - t0) >= 3.0) {
-                ptSpeeds[i] = ds / (t1 - t0);
-            } else {
-                ptSpeeds[i] = ds / Math.max(8, (i - j) * 10.5);
-            }
-        }
-        if (nPts > 1) ptSpeeds[0] = ptSpeeds[1];
-        for (let pass = 0; pass < 2; pass++) {
-            for (let i = 1; i < nPts; i++) {
-                ptSpeeds[i] = ptSpeeds[i - 1] * 0.64 + ptSpeeds[i] * 0.36;
-                ptPress[i] = ptPress[i - 1] * 0.58 + ptPress[i] * 0.42;
-            }
-            for (let i = nPts - 2; i >= 0; i--) {
-                ptSpeeds[i] = ptSpeeds[i + 1] * 0.64 + ptSpeeds[i] * 0.36;
-                ptPress[i] = ptPress[i + 1] * 0.58 + ptPress[i] * 0.42;
-            }
-        }
-
-        // 3. Nội suy đường cong Centripetal Catmull-Rom bậc 3 (alpha = 0.5) chuẩn Notewise / Apple PencilKit
-        const ecoOn = isBatterySaverActive();
-        const stepPx = isLiveStroke
-            ? (ecoOn ? Math.max(1.35, Math.min(2.1, baseW * 0.54)) : Math.max(1.05, Math.min(1.65, baseW * 0.42)))
-            : Math.max(0.55, Math.min(1.0, baseW * 0.26));
-        const spine = [{ x: ctrlPts[0].x, y: ctrlPts[0].y, spd: ptSpeeds[0], p: ptPress[0], s: 0, cusp: false }];
+        // 2. Lấy mẫu mịn trực tiếp trên đường cong Quadratic Bézier trung điểm (100% liền nét, không bao giờ biến dạng)
+        const spine = [{ x: ctrlPts[0].x, y: ctrlPts[0].y, p: ctrlPts[0].p ?? 0.4, t: ctrlPts[0].t ?? 0, s: 0 }];
         let cumS = 0;
         let prevX = ctrlPts[0].x, prevY = ctrlPts[0].y;
+        const stepPx = isLiveStroke ? Math.max(1.4, baseW * 0.45) : Math.max(0.9, baseW * 0.30);
 
-        for (let i = 0; i < nPts - 1; i++) {
-            const p1 = ctrlPts[i], p2 = ctrlPts[i + 1];
-            const p0 = (i === 0 || isCusp[i]) ? { x: p1.x * 2 - p2.x, y: p1.y * 2 - p2.y } : ctrlPts[i - 1];
-            const p3 = (i + 1 === nPts - 1 || isCusp[i + 1]) ? { x: p2.x * 2 - p1.x, y: p2.y * 2 - p1.y } : ctrlPts[i + 2];
-
-            const d01 = Math.max(0.5, Math.hypot(p1.x - p0.x, p1.y - p0.y));
-            const d12 = Math.max(0.5, Math.hypot(p2.x - p1.x, p2.y - p1.y));
-            const d23 = Math.max(0.5, Math.hypot(p3.x - p2.x, p3.y - p2.y));
-            const t0 = 0;
-            const t1 = Math.sqrt(d01);
-            const t2 = t1 + Math.sqrt(d12);
-            const t3 = t2 + Math.sqrt(d23);
-            const steps = Math.max(2, Math.min(40, Math.ceil(d12 / stepPx)));
-            const sp0 = ptSpeeds[i], sp1 = ptSpeeds[i + 1];
-            const pr0 = ptPress[i], pr1 = ptPress[i + 1];
-
+        if (nPts === 2) {
+            const p0 = ctrlPts[0], p1 = ctrlPts[1];
+            const segLen = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+            const steps = Math.max(2, Math.min(24, Math.ceil(segLen / stepPx)));
             for (let k = 1; k <= steps; k++) {
                 const u = k / steps;
-                const tt = t1 + (t2 - t1) * u;
-                const a1x = ((t1 - tt) * p0.x + (tt - t0) * p1.x) / (t1 - t0);
-                const a1y = ((t1 - tt) * p0.y + (tt - t0) * p1.y) / (t1 - t0);
-                const a2x = ((t2 - tt) * p1.x + (tt - t1) * p2.x) / (t2 - t1);
-                const a2y = ((t2 - tt) * p1.y + (tt - t1) * p2.y) / (t2 - t1);
-                const a3x = ((t3 - tt) * p2.x + (tt - t2) * p3.x) / (t3 - t2);
-                const a3y = ((t3 - tt) * p2.y + (tt - t2) * p3.y) / (t3 - t2);
-                const b1x = ((t2 - tt) * a1x + (tt - t0) * a2x) / (t2 - t0);
-                const b1y = ((t2 - tt) * a1y + (tt - t0) * a2y) / (t2 - t0);
-                const b2x = ((t3 - tt) * a2x + (tt - t1) * a3x) / (t3 - t1);
-                const b2y = ((t3 - tt) * a2y + (tt - t1) * a3y) / (t3 - t1);
-                const sx = ((t2 - tt) * b1x + (tt - t1) * b2x) / (t2 - t1);
-                const sy = ((t2 - tt) * b1y + (tt - t1) * b2y) / (t2 - t1);
-                const dd = Math.hypot(sx - prevX, sy - prevY);
-                if (dd < 0.22 && !(i === nPts - 2 && k === steps) && !(k === steps && isCusp[i + 1])) continue;
-                cumS += dd;
+                const sx = p0.x + (p1.x - p0.x) * u;
+                const sy = p0.y + (p1.y - p0.y) * u;
+                cumS += Math.hypot(sx - prevX, sy - prevY);
                 spine.push({
                     x: sx, y: sy,
-                    spd: sp0 + (sp1 - sp0) * u,
-                    p: pr0 + (pr1 - pr0) * u,
-                    s: cumS,
-                    cusp: (k === steps && isCusp[i + 1])
+                    p: (p0.p ?? 0.4) + ((p1.p ?? 0.4) - (p0.p ?? 0.4)) * u,
+                    t: (p0.t ?? 0) + ((p1.t ?? 0) - (p0.t ?? 0)) * u,
+                    s: cumS
                 });
                 prevX = sx; prevY = sy;
             }
+        } else {
+            let qStart = ctrlPts[0];
+            for (let i = 1; i < nPts - 1; i++) {
+                const qCtrl = ctrlPts[i];
+                const qEnd = {
+                    x: (ctrlPts[i].x + ctrlPts[i + 1].x) * 0.5,
+                    y: (ctrlPts[i].y + ctrlPts[i + 1].y) * 0.5,
+                    p: ((ctrlPts[i].p ?? 0.4) + (ctrlPts[i + 1].p ?? 0.4)) * 0.5,
+                    t: ((ctrlPts[i].t ?? 0) + (ctrlPts[i + 1].t ?? 0)) * 0.5
+                };
+                const approxLen = Math.hypot(qCtrl.x - qStart.x, qCtrl.y - qStart.y) + Math.hypot(qEnd.x - qCtrl.x, qEnd.y - qCtrl.y);
+                const steps = Math.max(2, Math.min(18, Math.ceil(approxLen / stepPx)));
+                for (let k = 1; k <= steps; k++) {
+                    const u = k / steps, inv = 1 - u;
+                    const sx = inv * inv * qStart.x + 2 * inv * u * qCtrl.x + u * u * qEnd.x;
+                    const sy = inv * inv * qStart.y + 2 * inv * u * qCtrl.y + u * u * qEnd.y;
+                    const dd = Math.hypot(sx - prevX, sy - prevY);
+                    if (dd < 0.25 && k < steps) continue;
+                    cumS += dd;
+                    spine.push({
+                        x: sx, y: sy,
+                        p: (qStart.p ?? 0.4) + ((qEnd.p ?? 0.4) - (qStart.p ?? 0.4)) * u,
+                        t: (qStart.t ?? 0) + ((qEnd.t ?? 0) - (qStart.t ?? 0)) * u,
+                        s: cumS
+                    });
+                    prevX = sx; prevY = sy;
+                }
+                qStart = qEnd;
+            }
+            const lastP = ctrlPts[nPts - 1];
+            const tailLen = Math.hypot(lastP.x - qStart.x, lastP.y - qStart.y);
+            if (tailLen >= 0.2) {
+                const steps = Math.max(1, Math.min(12, Math.ceil(tailLen / stepPx)));
+                for (let k = 1; k <= steps; k++) {
+                    const u = k / steps;
+                    const sx = qStart.x + (lastP.x - qStart.x) * u;
+                    const sy = qStart.y + (lastP.y - qStart.y) * u;
+                    cumS += Math.hypot(sx - prevX, sy - prevY);
+                    spine.push({
+                        x: sx, y: sy,
+                        p: (qStart.p ?? 0.4) + ((lastP.p ?? 0.4) - (qStart.p ?? 0.4)) * u,
+                        t: (qStart.t ?? 0) + ((lastP.t ?? 0) - (qStart.t ?? 0)) * u,
+                        s: cumS
+                    });
+                    prevX = sx; prevY = sy;
+                }
+            }
         }
 
-        // 4. Tính hướng tiếp tuyến mượt & độ dày Notewise thanh-đậm có khóa tốc độ biến thiên chống nổ mực
+        // 3. Tính độ dày thanh–đậm mượt mà dọc theo trục Quadratic Bézier & vẽ liền khối với lineCap='round' (0% tách đoạn!)
         const m = spine.length;
         if (m >= 2) {
             const totalLen = Math.max(0.01, cumS);
-            const tx = new Array(m), ty = new Array(m), widths = new Array(m);
+            const widths = new Array(m);
+            let sDirX = spine[1].x - spine[0].x, sDirY = spine[1].y - spine[0].y;
+            const d0l = Math.hypot(sDirX, sDirY) || 1;
+            sDirX /= d0l; sDirY /= d0l;
+
             for (let i = 0; i < m; i++) {
-                const i0 = (i > 0 && !spine[i].cusp) ? i - 1 : i;
-                const i1 = (i < m - 1) ? i + 1 : i;
+                const i0 = Math.max(0, i - 1);
+                const i1 = Math.min(m - 1, i + 1);
                 const dx = spine[i1].x - spine[i0].x;
                 const dy = spine[i1].y - spine[i0].y;
                 const dl = Math.hypot(dx, dy) || 1;
-                tx[i] = dx / dl; ty[i] = dy / dl;
+                const ux = dx / dl, uy = dy / dl;
+                const nx = sDirX * 0.55 + ux * 0.45;
+                const ny = sDirY * 0.55 + uy * 0.45;
+                const nl = Math.hypot(nx, ny) || 1;
+                sDirX = nx / nl; sDirY = ny / nl;
+
+                const j = Math.max(0, i - 3);
+                const ds = spine[i].s - spine[j].s;
+                const dt = spine[i].t - spine[j].t;
+                const spd = dt >= 2.0 ? (ds / dt) : 0.36;
+                widths[i] = computeNotewiseInkWidth(style, baseW, sDirX, sDirY, spd, spine[i].p, spine[i].s, totalLen, nibDeg, hasStrokeP, isLiveStroke, fContrast);
             }
 
-            let sDirX = tx[0], sDirY = ty[0];
-            widths[0] = computeNotewiseInkWidth(style, baseW, sDirX, sDirY, spine[0].spd, spine[0].p, 0, totalLen, nibDeg, hasStrokeP, isLiveStroke, fContrast);
+            // Làm mượt độ dày 2 chiều chống nhảy cục đột ngột
+            for (let pass = 0; pass < 2; pass++) {
+                for (let i = 1; i < m - 1; i++) widths[i] = widths[i - 1] * 0.42 + widths[i] * 0.58;
+                for (let i = m - 2; i >= 1; i--) widths[i] = widths[i + 1] * 0.42 + widths[i] * 0.58;
+            }
+
+            // Vẽ liền mạch từng đoạn nối gối đầu nhau bằng lineCap='round' (gom nhóm các đoạn cùng độ dày để tối ưu FPS iPad)
+            c.lineCap = 'round';
+            c.lineJoin = 'round';
+            let curW = Math.round(widths[0] * 10) / 10;
+            c.beginPath();
+            c.moveTo(spine[0].x, spine[0].y);
             for (let i = 1; i < m; i++) {
-                const cosT = tx[i] * sDirX + ty[i] * sDirY;
-                if (spine[i - 1].cusp || cosT < 0.35) {
-                    sDirX = tx[i]; sDirY = ty[i];
-                } else {
-                    const nx = sDirX * 0.35 + tx[i] * 0.65;
-                    const ny = sDirY * 0.35 + ty[i] * 0.65;
-                    const nl = Math.hypot(nx, ny) || 1;
-                    sDirX = nx / nl; sDirY = ny / nl;
+                const wSeg = Math.round(((widths[i - 1] + widths[i]) * 0.5) * 10) / 10;
+                if (Math.abs(wSeg - curW) >= 0.14) {
+                    c.lineWidth = curW;
+                    c.stroke();
+                    curW = wSeg;
+                    c.beginPath();
+                    c.moveTo(spine[i - 1].x, spine[i - 1].y);
                 }
-                widths[i] = computeNotewiseInkWidth(style, baseW, sDirX, sDirY, spine[i].spd, spine[i].p, spine[i].s, totalLen, nibDeg, hasStrokeP, isLiveStroke, fContrast);
+                c.lineTo(spine[i].x, spine[i].y);
             }
-
-            if (m > 2) {
-                const maxSlope = 0.36;
-                for (let i = 1; i < m; i++) {
-                    const lim = maxSlope * Math.max(0.25, spine[i].s - spine[i - 1].s) + 0.012;
-                    if (widths[i] > widths[i - 1] + lim) widths[i] = widths[i - 1] + lim;
-                    else if (widths[i] < widths[i - 1] - lim) widths[i] = widths[i - 1] - lim;
-                }
-                for (let i = m - 2; i >= 0; i--) {
-                    const lim = maxSlope * Math.max(0.25, spine[i + 1].s - spine[i].s) + 0.012;
-                    if (widths[i] > widths[i + 1] + lim) widths[i] = widths[i + 1] + lim;
-                    else if (widths[i] < widths[i + 1] - lim) widths[i] = widths[i + 1] - lim;
-                }
-                const wPrev = 0.36, wCur = 0.64;
-                for (let i = 1; i < m - 1; i++) widths[i] = widths[i - 1] * wPrev + widths[i] * wCur;
-                for (let i = m - 2; i >= 1; i--) widths[i] = widths[i + 1] * wPrev + widths[i] * wCur;
-                const lim0 = maxSlope * Math.max(0.25, spine[1].s - spine[0].s) + 0.012;
-                if (widths[0] > widths[1] + lim0) widths[0] = widths[1] + lim0;
-                else if (widths[0] < widths[1] - lim0) widths[0] = widths[1] - lim0;
-                const limLast = maxSlope * Math.max(0.25, spine[m - 1].s - spine[m - 2].s) + 0.012;
-                if (widths[m - 1] > widths[m - 2] + limLast) widths[m - 1] = widths[m - 2] + limLast;
-                else if (widths[m - 1] < widths[m - 2] - limLast) widths[m - 1] = widths[m - 2] - limLast;
-            }
-
-            // 5. Dựng dải Vector Calligraphy liền khối sắc nét chuẩn Retina + Cache Path2D tiết kiệm pin GPU tối đa!
-            const builtSegs = [];
-            let segStart = 0;
-            for (let cut = 1; cut < m; cut++) {
-                const isEnd = cut === m - 1;
-                if (!spine[cut].cusp && !isEnd) continue;
-                const subLen = cut - segStart + 1;
-                if (subLen >= 2) {
-                    const L = [], R = [];
-                    for (let j = segStart; j <= cut; j++) {
-                        let dx, dy;
-                        if (j === segStart) { dx = spine[j + 1].x - spine[j].x; dy = spine[j + 1].y - spine[j].y; }
-                        else if (j === cut) { dx = spine[j].x - spine[j - 1].x; dy = spine[j].y - spine[j - 1].y; }
-                        else { dx = spine[j + 1].x - spine[j - 1].x; dy = spine[j + 1].y - spine[j - 1].y; }
-                        const dl = Math.hypot(dx, dy) || 1;
-                        const ux = dx / dl, uy = dy / dl;
-                        const nx = -uy, ny = ux;
-                        const r = widths[j] * 0.5;
-                        let lx = spine[j].x + nx * r, ly = spine[j].y + ny * r;
-                        let rx = spine[j].x - nx * r, ry = spine[j].y - ny * r;
-                        if (L.length > 0) {
-                            const prevL = L[L.length - 1], prevR = R[R.length - 1];
-                            if ((lx - prevL.x) * ux + (ly - prevL.y) * uy < 0) { lx = prevL.x; ly = prevL.y; }
-                            if ((rx - prevR.x) * ux + (ry - prevR.y) * uy < 0) { rx = prevR.x; ry = prevR.y; }
-                        }
-                        L.push({ x: lx, y: ly });
-                        R.push({ x: rx, y: ry });
-                    }
-                    const p0 = spine[segStart], r0 = widths[segStart] * 0.5;
-                    const pE = spine[cut], rE = widths[cut] * 0.5;
-                    const aStart = Math.atan2(R[0].y - p0.y, R[0].x - p0.x);
-                    const aEnd = Math.atan2(L[L.length - 1].y - pE.y, L[L.length - 1].x - pE.x);
-                    builtSegs.push({
-                        p0x: p0.x, p0y: p0.y, r0, aStart,
-                        pEx: pE.x, pEy: pE.y, rE, aEnd,
-                        L, R,
-                        cuspCap: !!(spine[cut].cusp && !isEnd)
-                    });
-                }
-                segStart = cut;
-            }
-            const p2d = cacheKey ? buildRibbonPath2DFromSegs(builtSegs) : null;
-            if (cacheKey) {
-                strokeRibbonCache.set(st, { key: cacheKey, segs: builtSegs, path2d: p2d });
-            }
-            renderRibbonSegsOnCtx(c, builtSegs, p2d);
+            c.lineWidth = curW;
+            c.stroke();
             c.restore();
             return;
         }
@@ -908,23 +837,13 @@ function drawSmoothInkStroke(c, st, paperIsDark = false) {
             c.lineTo(pts[i].x, pts[i].y);
         }
     } else {
+        // Bút bi, Bút lông & Dạ quang: Quadratic Bézier liên tục 100% chuẩn Kilonotes / GoodNotes —
+        // TUYỆT ĐỐI KHÔNG BAO GIỜ BỊ GÓC NHỌN trên nét cong, siêu mềm mại tự nhiên!
         for (let i = 1; i < pts.length - 1; i++) {
-            const pPrev = pts[i - 1], pCur = pts[i], pNext = pts[i + 1];
+            const pCur = pts[i], pNext = pts[i + 1];
             const mx = (pCur.x + pNext.x) * 0.5;
             const my = (pCur.y + pNext.y) * 0.5;
-            if (isHl) {
-                c.quadraticCurveTo(pCur.x, pCur.y, mx, my);
-            } else {
-                const v1x = pCur.x - pPrev.x, v1y = pCur.y - pPrev.y;
-                const v2x = pNext.x - pCur.x, v2y = pNext.y - pCur.y;
-                const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
-                if (l1 > 1.2 && l2 > 1.2 && ((v1x * v2x + v1y * v2y) / (l1 * l2)) < 0.62) {
-                    c.lineTo(pCur.x, pCur.y);
-                    c.lineTo(mx, my);
-                } else {
-                    c.quadraticCurveTo(pCur.x, pCur.y, mx, my);
-                }
-            }
+            c.quadraticCurveTo(pCur.x, pCur.y, mx, my);
         }
         const last = pts[pts.length - 1];
         c.lineTo(last.x, last.y);
@@ -1552,12 +1471,24 @@ function drawPageContentOnContext(c, doc, page, isInteractiveActivePage, isAudie
         c.restore();
     });
 
-    // 8. Chữ điều kiện phản ứng
+    // 8. Chữ điều kiện phản ứng & Ghi chú văn bản
     (doc.texts || []).forEach(t => {
         c.save();
         c.fillStyle = t.color || '#0f172a';
-        c.textBaseline = 'middle';
-        drawSubscriptedTextOnCtx(c, t.text, t.x, t.y, t.size || 14, 'center');
+        const fontSize = t.size || 14;
+        if (t.plainMode) {
+            c.font = `600 ${fontSize}px Inter, sans-serif`;
+            c.textAlign = 'left';
+            c.textBaseline = 'top';
+            const lines = String(t.text || '').split('\n');
+            const lineH = Math.round(fontSize * 1.38);
+            for (let li = 0; li < lines.length; li++) {
+                c.fillText(lines[li], t.x, t.y + li * lineH);
+            }
+        } else {
+            c.textBaseline = 'middle';
+            drawSubscriptedTextOnCtx(c, t.text, t.x, t.y, fontSize, 'center');
+        }
         c.restore();
     });
 

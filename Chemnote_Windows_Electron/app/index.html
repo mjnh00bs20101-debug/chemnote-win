@@ -7,8 +7,8 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Chemnote" />
-    <meta name="theme-color" content="#090f1d" />
-    <title>ChemNote — Goodnotes 6 × ChemDraw Studio</title>
+    <meta name="theme-color" content="#0d0f14" />
+    <title>ChemNote</title>
     <link rel="manifest" href="manifest.json" />
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
@@ -42,17 +42,17 @@
 
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0">
             <div id="pcTopQuickRefBar" class="pc-top-quick-ref-bar hidden">
-                <button onclick="openChemAssistantModal('balance')" class="pc-top-ref-btn" style="border-color:rgba(52,211,153,0.45);color:#6ee7b7;" title="Trợ Lý Hóa Học: Cân bằng PTHH, Phân tích M/k/%, Màu kết tủa, Quy tắc α, SMILES">🔬 Trợ Lý Hóa</button>
-                <button onclick="openInsertTableModal()" class="pc-top-ref-btn" title="Chèn nhanh Bảng tóm tắt, Thẻ ghi chú, Banner & Băng che ôn bài">📊 Bảng &amp; Thẻ</button>
-                <button onclick="openNameReactionsHubModal()" class="pc-top-ref-btn" title="Mở nhanh Kho 185 Name Reactions">📚 185 Phản ứng</button>
-                <button onclick="openReagentsHubModal()" class="pc-top-ref-btn" title="Mở nhanh Sổ Tay 331 Tác Nhân (Chu Văn Phòng)">🧪 331 Tác nhân</button>
-                <button onclick="openPeriodicHubModal()" class="pc-top-ref-btn" title="Mở nhanh Bảng Tuần Hoàn & Tính Phân tử khối M">⚛ BTH</button>
+                <button onclick="openChemAssistantModal('balance')" class="pc-top-ref-btn" title="Cân bằng phương trình, phân tích công thức, SMILES">Trợ lý Hóa</button>
+                <button onclick="openInsertTableModal()" class="pc-top-ref-btn" title="Chèn bảng, thẻ ghi chú, băng che">Bảng &amp; Thẻ</button>
+                <button onclick="openNameReactionsHubModal()" class="pc-top-ref-btn" title="Tra cứu 185 Name Reactions">185 Phản ứng</button>
+                <button onclick="openReagentsHubModal()" class="pc-top-ref-btn" title="Sổ tay 331 tác nhân">331 Tác nhân</button>
+                <button onclick="openPeriodicHubModal()" class="pc-top-ref-btn" title="Bảng tuần hoàn & tính phân tử khối">Bảng tuần hoàn</button>
             </div>
             <button onclick="openSupportCommunityModal('all')" id="supportCommunityTopBtn" class="top-icon-btn support-pill-btn" title="Ủng hộ ChemNotes nếu thấy hay & Nhóm Zalo Cộng đồng">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
                 <span>Ủng hộ &amp; Nhóm</span>
             </button>
-            <button onclick="togglePresenterPopover(event)" id="presentationModeBtn" class="top-icon-btn" title="Trình chiếu Bảng Trắng Sạch (Zoom / Google Meet / Quay Video chỉ hiện giấy trắng)">
+            <button onclick="togglePresenterPopover(event)" id="presentationModeBtn" class="top-icon-btn" title="Trình chiếu bảng trắng (Zoom / Google Meet)">
                 <span id="presenterStatusDot" class="pres-status-dot hidden"></span>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
                 <span id="presenterBtnLabel" class="hidden">Trình chiếu</span>
@@ -191,89 +191,85 @@
     </div>
 
     <!-- CÁC BẢNG POPOVER TÙY CHỈNH GIAO DIỆN & VIÊN THUỐC -->
-    <div id="appSettingsMenuPopover" onclick="event.stopPropagation()" class="hidden gn-popover-card" style="width:min(286px, 92vw);">
-        <div class="paper-sec-title mb-2">CHỨC NĂNG KHÁC</div>
-        <div class="space-y-1.5 text-[11px] font-bold">
-            <div class="grid grid-cols-3 gap-1.5">
-                <button onclick="closeAllPopovers(); fitA4ToScreen();" id="menuFitPageBtn" class="settings-menu-row justify-center px-1.5" title="Zoom vừa khít trang giấy vào màn hình (Ctrl+0)">⛶ Vừa trang</button>
-                <button onclick="closeAllPopovers(); toggleReadMode();" id="readModeBtn" class="settings-menu-row justify-center px-1.5" title="Chế độ Đọc (Phím M)">📖 Đọc</button>
-                <button onclick="closeAllPopovers(); toggleAppFullscreen();" id="fullscreenToggleBtn" class="settings-menu-row justify-center px-1.5" title="Toàn màn hình">⛶ Toàn màn</button>
+    <div id="appSettingsMenuPopover" onclick="event.stopPropagation()" class="hidden gn-popover-card" style="width:min(276px, 92vw);">
+        <div class="paper-sec-title mb-2">TÙY CHỌN</div>
+        <div class="space-y-1 text-[11px] font-medium">
+            <div class="grid grid-cols-3 gap-1">
+                <button onclick="closeAllPopovers(); fitA4ToScreen();" id="menuFitPageBtn" class="settings-menu-row justify-center px-1.5" title="Zoom vừa trang (Ctrl+0)">Vừa trang</button>
+                <button onclick="closeAllPopovers(); toggleReadMode();" id="readModeBtn" class="settings-menu-row justify-center px-1.5" title="Chế độ đọc (M)">Đọc</button>
+                <button onclick="closeAllPopovers(); toggleAppFullscreen();" id="fullscreenToggleBtn" class="settings-menu-row justify-center px-1.5" title="Toàn màn hình">Toàn màn</button>
             </div>
-            <button onclick="closeAllPopovers(); openChemAssistantModal('balance');" id="settingsChemAssistantBtn" class="settings-menu-row" style="background:rgba(16,185,129,0.12);border-color:rgba(52,211,153,0.4);">
-                <span>🔬 Trợ Lý Hóa Học Toàn Năng</span>
-                <span class="settings-row-sub text-emerald-300 font-extrabold">5 Công cụ</span>
+            <button onclick="closeAllPopovers(); openChemAssistantModal('balance');" id="settingsChemAssistantBtn" class="settings-menu-row">
+                <span>Trợ lý Hóa học</span>
+                <span class="settings-row-sub">5 công cụ</span>
             </button>
             <button onclick="closeAllPopovers(); openInsertTableModal();" id="settingsInsertTableBtn" class="settings-menu-row">
-                <span>📊 Bảng, Thẻ Ghi Chú &amp; Băng Che</span>
-                <span class="settings-row-sub">Trang trí &amp; Ôn</span>
+                <span>Bảng, thẻ &amp; băng che</span>
+                <span class="settings-row-sub">Chèn</span>
             </button>
-            <div class="grid grid-cols-2 gap-1.5">
-                <button onclick="closeAllPopovers(); openFlashcardsModal();" class="settings-menu-row justify-center px-1.5" title="Bộ thẻ Flashcard lật 2 mặt ôn phản ứng">🃏 Flashcard</button>
-                <button onclick="closeAllPopovers(); openBookmarksModal();" class="settings-menu-row justify-center px-1.5" title="Đánh dấu & Mục lục trang trong vở">🔖 Mục lục</button>
-                <button onclick="closeAllPopovers(); toggleVirtualRuler();" class="settings-menu-row justify-center px-1.5" title="Bật/Tắt Thước kẻ ảo xoay góc trên giấy">📏 Thước ảo</button>
-                <button onclick="closeAllPopovers(); toggleStudyTimerWidget();" class="settings-menu-row justify-center px-1.5" title="Đồng hồ Pomodoro & Đếm ngược làm đề thi">⏱️ Hẹn giờ</button>
+            <div class="grid grid-cols-2 gap-1">
+                <button onclick="closeAllPopovers(); openFlashcardsModal();" class="settings-menu-row justify-center px-1.5">Flashcard</button>
+                <button onclick="closeAllPopovers(); openBookmarksModal();" class="settings-menu-row justify-center px-1.5">Mục lục</button>
+                <button onclick="closeAllPopovers(); toggleVirtualRuler();" class="settings-menu-row justify-center px-1.5">Thước kẻ</button>
+                <button onclick="closeAllPopovers(); toggleStudyTimerWidget();" class="settings-menu-row justify-center px-1.5">Hẹn giờ</button>
             </div>
             <button onclick="openLabFromSettings(event)" id="menuLabBtn" class="settings-menu-row">
-                <span>🧪 Thí nghiệm ảo &amp; Dụng cụ</span>
-                <span class="settings-row-sub">7 Mô phỏng</span>
+                <span>Thí nghiệm &amp; dụng cụ</span>
+                <span class="settings-row-sub">7 mô phỏng</span>
             </button>
             <button onclick="closeAllPopovers(); openPeriodicHubModal();" id="settingsPeriodicBtn" class="settings-menu-row">
-                <span>⚛ Bảng Tuần Hoàn &amp; Tính M</span>
-                <span class="settings-row-sub">118 Ng.tố</span>
+                <span>Bảng tuần hoàn</span>
+                <span class="settings-row-sub">118 ng.tố</span>
             </button>
             <button onclick="closeAllPopovers(); openNameReactionsHubModal();" id="settingsNameReactionsBtn" class="settings-menu-row">
-                <span>📚 Kho Name Reactions</span>
-                <span class="settings-row-sub">185 Phản Ứng</span>
+                <span>Name Reactions</span>
+                <span class="settings-row-sub">185</span>
             </button>
             <button onclick="closeAllPopovers(); openReagentsHubModal();" id="settingsReagentsBtn" class="settings-menu-row">
-                <span>🧪 Sổ Tay Tác Nhân (Chu Văn Phòng)</span>
-                <span class="settings-row-sub">331 CTCT</span>
+                <span>Sổ tay tác nhân</span>
+                <span class="settings-row-sub">331</span>
             </button>
             <button onclick="toggleNavyToolbarConfigPopover(event)" id="menuToolbarConfigBtn" class="settings-menu-row">
-                <span>🛠 Tùy chỉnh Hub &amp; Viên thuốc</span>
-                <span class="settings-row-sub">Ẩn / Đổi chỗ</span>
+                <span>Tùy chỉnh thanh công cụ</span>
+                <span class="settings-row-sub">Sắp xếp</span>
             </button>
             <button onclick="closeAllPopovers(); togglePcDesktopHubMode();" id="menuPcHubModeBtn" class="settings-menu-row">
-                <span>🖥 Giao diện Hub</span>
-                <span id="menuPcHubModeBadge" class="settings-row-sub text-sky-300 font-extrabold">Viên thuốc</span>
-            </button>
-            <button onclick="closeAllPopovers(); openHelpHotkeysModal('touch');" id="ipadTouchSettingsBtn" class="settings-menu-row">
-                <span>✋ Cảm ứng &amp; Chuột</span>
-                <span class="settings-row-sub">Cử chỉ / Zoom</span>
+                <span>Bố cục thanh bút</span>
+                <span id="menuPcHubModeBadge" class="settings-row-sub" style="color:var(--accent);">Viên thuốc</span>
             </button>
             <button onclick="toggleAppThemePopover(event)" id="appThemeBtn" class="settings-menu-row">
-                <span>🎨 Tone màu ứng dụng</span>
-                <span class="settings-row-sub">10 Giao diện</span>
+                <span>Giao diện màu</span>
+                <span class="settings-row-sub">10 theme</span>
             </button>
             <button onclick="closeAllPopovers(); openHelpHotkeysModal('guide');" id="helpGuideBtn" class="settings-menu-row">
-                <span>❓ Hướng dẫn &amp; Phím tắt</span>
-                <span class="settings-row-sub">Phím ?</span>
+                <span>Hướng dẫn &amp; phím tắt</span>
+                <span class="settings-row-sub">?</span>
             </button>
             <button onclick="closeAllPopovers(); openVersionUpdateHub();" id="settingsVersionUpdateBtn" class="settings-menu-row">
-                <span>🔄 Cập nhật &amp; Tính năng</span>
-                <span id="settingsVersionUpdateBadge" class="settings-row-sub text-sky-300 font-extrabold">v15.15</span>
+                <span>Phiên bản</span>
+                <span id="settingsVersionUpdateBadge" class="settings-row-sub" style="color:var(--accent);">v15.15</span>
             </button>
-            <button onclick="closeAllPopovers(); openWindowsDownloadModal();" id="settingsDownloadWinBtn" class="settings-menu-row" style="background:rgba(14,165,233,0.12);border-color:rgba(56,189,248,0.4);">
-                <span>💻 Tải ChemNote cho Windows</span>
-                <span class="settings-row-sub text-emerald-400 font-extrabold">.EXE</span>
+            <button onclick="closeAllPopovers(); openWindowsDownloadModal();" id="settingsDownloadWinBtn" class="settings-menu-row">
+                <span>Bản cài đặt Windows</span>
+                <span class="settings-row-sub">.EXE</span>
             </button>
-            <div class="pt-1 border-t border-black/15 space-y-1.5">
-                <button onclick="closeAllPopovers(); openSupportCommunityModal('donate');" id="settingsDonateAppBtn" class="settings-menu-row support-settings-row" title="Mở QR VietQR BIDV ủng hộ phát triển app">
-                    <span>❤️ Ủng hộ app nếu thấy hay</span>
-                    <span class="settings-row-sub">QR BIDV</span>
+            <div class="pt-1 border-t border-white/10 space-y-1">
+                <button onclick="closeAllPopovers(); openSupportCommunityModal('donate');" id="settingsDonateAppBtn" class="settings-menu-row">
+                    <span>Ủng hộ dự án</span>
+                    <span class="settings-row-sub">QR</span>
                 </button>
-                <button onclick="closeAllPopovers(); openSupportCommunityModal('zalo');" id="settingsZaloGroupBtn" class="settings-menu-row zalo-settings-row" title="Link & Mã QR vào nhóm Zalo Cộng đồng chemnote">
-                    <span>💬 Nhóm Zalo Cộng đồng</span>
-                    <span class="settings-row-sub">Link &amp; QR</span>
+                <button onclick="closeAllPopovers(); openSupportCommunityModal('zalo');" id="settingsZaloGroupBtn" class="settings-menu-row">
+                    <span>Nhóm cộng đồng Zalo</span>
+                    <span class="settings-row-sub">Link</span>
                 </button>
             </div>
-            <div class="grid grid-cols-2 gap-1.5 pt-1 border-t border-black/15">
-                <button onclick="closeAllPopovers(); triggerImportNotebookFile();" class="settings-menu-row justify-center" title="Mở file .chemnotes">📁 Mở tệp</button>
-                <button onclick="closeAllPopovers(); exportActiveNotebookFile();" class="settings-menu-row justify-center" title="Lưu file .chemnotes">💾 Lưu tệp</button>
+            <div class="grid grid-cols-2 gap-1 pt-1 border-t border-white/10">
+                <button onclick="closeAllPopovers(); triggerImportNotebookFile();" class="settings-menu-row justify-center" title="Mở tệp .chemnotes">Mở tệp</button>
+                <button onclick="closeAllPopovers(); exportActiveNotebookFile();" class="settings-menu-row justify-center" title="Lưu tệp .chemnotes">Lưu tệp</button>
             </div>
-            <div class="grid grid-cols-2 gap-1.5">
-                <button onclick="closeAllPopovers(); exportActiveNotebookPDF();" id="settingsExportPdfBtn" class="settings-menu-row justify-center" title="In / Xuất toàn bộ quyển sổ hiện tại thành PDF nhiều trang">🖨️ Xuất PDF</button>
-                <button onclick="closeAllPopovers(); shareCurrentPagePNG();" id="settingsSharePngBtn" class="settings-menu-row justify-center" title="Chia sẻ nhanh ảnh PNG trang hiện tại (AirDrop / Zalo / Lưu ảnh)">📤 Chia sẻ PNG</button>
+            <div class="grid grid-cols-2 gap-1">
+                <button onclick="closeAllPopovers(); exportActiveNotebookPDF();" id="settingsExportPdfBtn" class="settings-menu-row justify-center" title="Xuất PDF">Xuất PDF</button>
+                <button onclick="closeAllPopovers(); shareCurrentPagePNG();" id="settingsSharePngBtn" class="settings-menu-row justify-center" title="Chia sẻ PNG">Xuất PNG</button>
             </div>
         </div>
     </div>
@@ -481,30 +477,16 @@
                     <input id="penWidthSlider" type="range" min="1" max="16" step="0.2" value="2.8" oninput="onPenWidthChange(this.value)" class="gn-slider" />
                 </div>
                 <div>
-                    <div class="flex justify-between mb-1"><span>Chống run tay &amp; Làm mượt nét</span><span id="penSmoothValLbl" class="text-sky-400">50%</span></div>
-                    <input id="penSmoothSlider" type="range" min="0" max="0.95" step="0.05" value="0.50" oninput="onPenSmoothingChange(this.value)" class="gn-slider" />
-                    <div class="grid grid-cols-4 gap-1 mt-1.5">
-                        <button onclick="setPenSmoothingPreset(0)" id="smoothPresetBtn0" class="chip-btn text-[10px] py-1">Thô</button>
-                        <button onclick="setPenSmoothingPreset(0.30)" id="smoothPresetBtn30" class="chip-btn text-[10px] py-1">Nhẹ</button>
-                        <button onclick="setPenSmoothingPreset(0.55)" id="smoothPresetBtn55" class="chip-btn text-[10px] py-1">Mịn</button>
-                        <button onclick="setPenSmoothingPreset(0.80)" id="smoothPresetBtn80" class="chip-btn text-[10px] py-1">Siêu mịn</button>
-                    </div>
-                </div>
-                <div>
                     <div class="flex justify-between mb-1"><span>Độ đậm</span><span id="penOpacityValLbl" class="text-sky-400">100%</span></div>
                     <input id="penOpacitySlider" type="range" min="0.2" max="1" step="0.05" value="1" oninput="onPenOpacityChange(this.value)" class="gn-slider" />
                 </div>
                 <div class="sep-line"></div>
-                <button onclick="toggleAutoPolishInkSetting()" id="autoPolishInkToggleBtn" class="chip-btn w-full justify-between px-2.5 text-[11px]" title="Tự triệt tiêu rung tay, xoá râu đầu/đuôi nét và nắn nhẹ nét thẳng giúp chữ viết tay gọn gàng hơn">
-                    <span>Tự nắn đẹp nét chữ</span>
-                    <span id="autoPolishInkBadge" class="text-emerald-400 font-extrabold">BẬT</span>
-                </button>
                 <button onclick="toggleHoldToShapeSetting()" id="holdToShapeToggleBtn" class="chip-btn w-full justify-between px-2.5 text-[11px]">
-                    <span>Giữ cuối nét → Tự thành hình</span>
+                    <span>Giữ cuối nét để vẽ hình</span>
                     <span id="holdToShapeBadge" class="text-emerald-400 font-extrabold">BẬT</span>
                 </button>
                 <button onclick="toggleAutoZigZagCarbonSetting()" id="autoZigZagCarbonToggleBtn" class="chip-btn w-full justify-between px-2.5 text-[11px]">
-                    <span>Vẽ gấp khúc → Mạch Carbon</span>
+                    <span>Vẽ gấp khúc tạo mạch C</span>
                     <span id="autoZigZagCarbonBadge" class="text-emerald-400 font-extrabold">BẬT</span>
                 </button>
             </div>
@@ -521,11 +503,8 @@
                 <button onclick="setQuickStrokeSlot(3, 24, null, false, true)" id="hlPresetBtn3" class="chip-btn text-[11px]">To 24</button>
             </div>
             <div>
-                <div class="flex justify-between mb-1"><span>Độ sáng đậm dạ quang</span><span id="highlighterOpacityValLbl" class="text-sky-400">50%</span></div>
+                <div class="flex justify-between mb-1"><span>Độ đậm dạ quang</span><span id="highlighterOpacityValLbl" class="text-sky-400">50%</span></div>
                 <input id="highlighterOpacitySlider" type="range" min="0.15" max="0.75" step="0.02" value="0.50" oninput="onHighlighterOpacityChange(this.value)" class="gn-slider" />
-            </div>
-            <div class="text-[10px] text-slate-400 leading-snug">
-                Bút Dạ quang có 5 ô màu sáng riêng &amp; hòa trộn Multiply nằm dưới chữ nên chữ đen và công thức hóa học luôn sắc nét, không bị dìm hay lem. Ấn đúp ô màu để đổi màu!
             </div>
         </div>
         <div id="eraserSettingsSection" class="hidden space-y-2.5 text-[11px] font-bold text-slate-300">
@@ -626,61 +605,38 @@
         </div>
     </div>
 
-    <div id="presenterPopover" onclick="event.stopPropagation()" class="hidden gn-popover-card" style="width:min(330px, 94vw);">
-        <div class="space-y-2.5 text-[11px] font-bold text-slate-300">
-            <div class="p-2.5 rounded-xl bg-slate-900/75 border border-sky-500/35 space-y-2">
+    <div id="presenterPopover" onclick="event.stopPropagation()" class="hidden gn-popover-card" style="width:min(310px, 94vw);">
+        <div class="space-y-2.5 text-[11px] font-semibold" style="color:var(--text-main);">
+            <div class="p-2.5 rounded-lg border space-y-2" style="background:var(--bg-chip);border-color:var(--border-chip);">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-extrabold text-sky-300">Bảng Trắng Học Sinh (Zoom / Meet)</span>
-                    <span id="audienceLiveBadge" class="hidden px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold">ĐANG CHIẾU</span>
+                    <span class="text-xs font-semibold">Bảng trắng (Zoom / Google Meet)</span>
+                    <span id="audienceLiveBadge" class="hidden px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-semibold">Đang chiếu</span>
                 </div>
-                <p class="text-[10px] font-medium text-slate-400 leading-relaxed">
-                    Máy bạn vẫn hiện đầy đủ Hub công cụ. Khi Share vào Zoom / Google Meet chỉ chọn cửa sổ này — học sinh chỉ thấy mỗi trang trắng & nét bút.
+                <p class="text-[10.5px] font-normal leading-relaxed" style="color:var(--text-muted);">
+                    Mở cửa sổ bảng trắng riêng để chia sẻ vào Zoom/Meet. Màn hình chính vẫn giữ đầy đủ thanh công cụ.
                 </p>
-                <button onclick="toggleAudienceProjectorWindow()" id="openAudienceWinBtn" class="w-full h-8 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white transition">
-                    Mở cửa sổ Bảng Trắng Sạch
+                <button onclick="toggleAudienceProjectorWindow()" id="openAudienceWinBtn" class="w-full h-8 rounded-md bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white transition">
+                    Mở cửa sổ Bảng trắng
                 </button>
                 <button onclick="toggleAudienceFollowZoom()" id="audienceFollowZoomBtn" class="chip-btn w-full justify-between px-2.5 text-[11px]">
-                    <span>Góc nhìn bảng trắng</span>
-                    <span id="audienceFollowZoomLbl" class="text-sky-400 font-extrabold">Theo màn hình mình</span>
+                    <span>Góc nhìn</span>
+                    <span id="audienceFollowZoomLbl" style="color:var(--accent);">Theo màn hình chính</span>
                 </button>
             </div>
 
-            <div class="p-2.5 rounded-xl bg-slate-900/75 border border-rose-500/35 space-y-2">
+            <div class="p-2.5 rounded-lg border space-y-2" style="background:var(--bg-chip);border-color:var(--border-chip);">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-extrabold text-rose-300">Quay Video Bảng Trắng (Recording)</span>
-                    <span id="cleanRecTimerBadge" class="hidden px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 text-[10px] font-extrabold">00:00</span>
+                    <span class="text-xs font-semibold">Quay video bảng trắng</span>
+                    <span id="cleanRecTimerBadge" class="hidden px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400 text-[10px] font-semibold">00:00</span>
                 </div>
-                <p class="text-[10px] font-medium text-slate-400 leading-relaxed">
-                    Giống chế độ Recording trên iPad Goodnotes: Bạn cứ bấm Hub thoải mái, video xuất ra chỉ ghi lại trang giấy trắng & nét giảng.
-                </p>
                 <button onclick="toggleRecordMicOption()" id="cleanRecordMicBtn" class="chip-btn w-full justify-between px-2.5 text-[11px]">
-                    <span>Thu âm giọng giảng (Micro)</span>
-                    <span id="cleanRecordMicBadge" class="text-slate-400 font-extrabold">TẮT</span>
+                    <span>Thu âm micro</span>
+                    <span id="cleanRecordMicBadge" style="color:var(--text-muted);">Tắt</span>
                 </button>
-                <button onclick="toggleCleanBoardRecording()" id="cleanRecordActionBtn" class="w-full h-8 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white transition">
-                    ⏺ Bắt đầu quay bảng sạch
+                <button onclick="toggleCleanBoardRecording()" id="cleanRecordActionBtn" class="w-full h-8 rounded-md bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-white transition">
+                    Bắt đầu quay bảng trắng
                 </button>
             </div>
-
-            <div class="p-2.5 rounded-xl bg-slate-900/75 border border-emerald-500/35 space-y-2">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-extrabold text-emerald-300">🎬 Demo Tự Động & Quay TikTok</span>
-                    <span id="promoDemoStatusBadge" class="hidden px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold">ĐANG CHẠY</span>
-                </div>
-                <p class="text-[10px] font-medium text-slate-400 leading-relaxed">
-                    Tự tạo trang nháp và trình diễn trực tiếp các tính năng đỉnh (Mạch C, Benzen, Chair Flip +Ax/Eq, Cơ chế, Theme) để xem hoặc xuất video.
-                </p>
-                <div class="grid grid-cols-2 gap-1.5">
-                    <button onclick="startPromoShowcaseDemo(false)" id="promoDemoRunBtn" class="h-8 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-[11px] font-bold text-white transition">▶ Chạy Demo</button>
-                    <button onclick="startPromoShowcaseDemo(true)" id="promoDemoRecBtn" class="h-8 rounded-lg bg-amber-600/90 hover:bg-amber-500 text-[11px] font-bold text-white transition">⏺ Demo & Xuất Video</button>
-                </div>
-            </div>
-
-            <div class="sep-line"></div>
-            <button onclick="closeAllPopovers(); togglePresentationMode();" id="singleScreenPresBtn" class="chip-btn w-full justify-between px-2.5 text-[11px]">
-                <span>Ẩn Hub ngay trên màn hình này (F9)</span>
-                <span class="text-sky-400 font-extrabold">Toàn màn hình</span>
-            </button>
         </div>
     </div>
 
@@ -825,83 +781,78 @@
             </button>
 
             <aside id="examDrawerPanel" onclick="event.stopPropagation()" class="exam-drawer-panel hidden">
+                <div id="examDrawerResizeHandle" class="exam-resize-handle" title="Kéo sang trái/phải để mở rộng hoặc thu hẹp bảng đề">
+                    <div class="exam-resize-grip"></div>
+                </div>
                 <div class="exam-drawer-header">
-                    <button onclick="toggleExamDrawer(false)" id="examDrawerCollapseBtn" class="exam-collapse-btn" title="Thu gọn về cạnh">▶ Thu gọn</button>
-                    <div class="font-bold text-xs truncate" style="color:var(--text-main);">Đề bài & Tài liệu</div>
                     <div class="flex items-center gap-1">
-                        <button onclick="toggleExamLatexPanel()" id="examLatexToggleBtn" class="exam-hdr-btn" title="Nhập mã LaTeX (Hóa \ce{...} & Toán) để chèn đề bài">∑ LaTeX</button>
-                        <button onclick="triggerExamFileInput()" class="exam-hdr-btn primary" title="Gắn ảnh đề hoặc file PDF / TXT / Word">+ Ảnh / File</button>
-                        <button onclick="deleteActiveExamSheet()" class="exam-hdr-btn danger" title="Xóa mục hiện tại">🗑</button>
+                        <button onclick="toggleExamDrawer(false)" id="examDrawerCollapseBtn" class="exam-collapse-btn" title="Thu gọn">Thu gọn</button>
+                        <button onclick="toggleExamDrawerHalfWidth()" id="examHalfWidthBtn" class="exam-hdr-btn" title="Mở rộng 1/2 màn hình để xem đề song song">1/2</button>
+                    </div>
+                    <div class="font-semibold text-xs truncate" style="color:var(--text-main);">Đề bài</div>
+                    <div class="flex items-center gap-1">
+                        <button onclick="toggleExamLatexPanel()" id="examLatexToggleBtn" class="exam-hdr-btn" title="Nhập mã LaTeX">LaTeX</button>
+                        <button onclick="triggerExamFileInput()" class="exam-hdr-btn primary" title="Thêm ảnh hoặc PDF / DOCX / TXT">+ Thêm</button>
                     </div>
                 </div>
 
                 <div class="exam-drawer-toolbar">
-                    <div class="flex items-center gap-1 min-w-0 flex-1">
-                        <button onclick="stepExamSheet(-1)" class="pqn-btn shrink-0" title="Tài liệu trước">◀</button>
-                        <span id="examSheetCounterLabel" class="text-[11px] font-bold px-1 shrink-0" style="color:var(--text-main);">0/0</span>
-                        <button onclick="stepExamSheet(1)" class="pqn-btn shrink-0" title="Tài liệu sau">▶</button>
-                        <select id="examSheetPickerSelect" onchange="selectExamSheet(Number(this.value))" class="exam-sheet-select" title="Chọn nhanh tờ đề / file đính kèm"></select>
-                    </div>
-                    <div class="flex items-center gap-1 shrink-0">
-                        <button id="examCropModeBtn" onclick="toggleExamDrawerCropMode()" class="exam-mode-btn active" title="Bật/Tắt chế độ Kéo cắt câu hỏi hoặc Cuộn xem 1 ngón">✂️ Kéo cắt</button>
-                        <button onclick="insertFullExamSheetToCanvas(true)" class="exam-mode-btn" title="Dán cả tờ đề / thẻ tài liệu vào trang viết">📌 Dán cả tờ</button>
-                    </div>
-                </div>
-
-                <div id="examFileMetaBar" class="exam-file-meta-bar hidden">
                     <div class="flex items-center gap-1.5 min-w-0 flex-1">
-                        <span id="examFileTypeBadge" class="exam-file-type-badge">FILE</span>
-                        <span id="examFileNameLabel" class="text-[11px] font-bold truncate" style="color:var(--text-main);"></span>
-                        <span id="examFileSizeLabel" class="text-[10px] shrink-0" style="color:var(--text-muted);"></span>
+                        <span id="examSheetCounterLabel" class="text-[11px] font-semibold shrink-0" style="color:var(--text-muted);">0 trang</span>
+                        <select id="examSheetPickerSelect" onchange="scrollToExamSheet(Number(this.value))" class="exam-sheet-select" title="Đi tới trang"></select>
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
-                        <button id="examToggleFileViewBtn" onclick="toggleExamFileViewerMode()" class="exam-snip-btn hidden" title="Chuyển giữa Xem tài liệu gốc và Kéo cắt ảnh">👁 Xem file</button>
-                        <button id="examPasteTextBtn" onclick="pasteExamTextToPage()" class="exam-snip-btn hidden" title="Dán nội dung chữ từ file vào trang viết">📝 Dán chữ</button>
-                        <button onclick="downloadOrOpenActiveExamFile()" class="exam-snip-btn" title="Mở hoặc tải file gốc về máy">⬇ Mở/Tải</button>
+                        <button onclick="adjustExamZoom(-0.2)" class="exam-snip-btn" title="Thu nhỏ">−</button>
+                        <button onclick="resetExamZoom()" id="examZoomPctBtn" class="exam-snip-btn" title="100%">100%</button>
+                        <button onclick="adjustExamZoom(0.2)" class="exam-snip-btn" title="Phóng to">+</button>
+                        <button id="examCropModeBtn" onclick="toggleExamDrawerCropMode()" class="exam-crop-toggle-btn" title="Bật/tắt chế độ cắt 1 ngón để dán vào trang">Cắt</button>
                     </div>
                 </div>
 
                 <div id="examCropActionRow" class="exam-crop-action-row hidden">
-                    <span class="text-[11px] font-semibold" style="color:var(--accent);">Đã chọn vùng cắt:</span>
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                        <button id="pasteCropBtn" onclick="pasteCroppedExamToPage(false)" class="exam-snip-btn">📌 Dán vào vở</button>
-                        <button id="pasteCropCollapseBtn" onclick="pasteCroppedExamToPage(true)" class="exam-snip-btn primary">📌 Dán & Thu gọn</button>
-                        <button id="pasteCropPinBtn" onclick="pasteCroppedExamToPage(true, true)" class="exam-snip-btn" title="Dán xong cố định khóa vị trí ngay">🔒 Dán & Cố định</button>
-                        <button onclick="clearExamCropSelection()" class="exam-snip-btn cancel">✕</button>
+                    <label class="flex items-center gap-1 text-[10.5px] cursor-pointer select-none" style="color:var(--text-muted);">
+                        <input id="examAutoCollapseChk" type="checkbox" class="accent-blue-500" />
+                        <span>Thu gọn sau khi dán</span>
+                    </label>
+                    <div class="flex items-center gap-1.5">
+                        <button id="pasteCropBtn" onclick="pasteCroppedExamSmart(false)" class="exam-snip-btn primary">Dán vào trang</button>
+                        <button id="pasteCropPinBtn" onclick="pasteCroppedExamSmart(true)" class="exam-snip-btn" title="Dán và khóa vị trí">Dán &amp; Khóa</button>
+                        <button onclick="clearExamCropSelection()" class="exam-snip-btn cancel" title="Hủy vùng chọn">✕</button>
                     </div>
                 </div>
 
                 <div id="examLatexPanel" class="exam-latex-panel hidden">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="text-[11px] font-extrabold" style="color:var(--accent);">∑ Nhập đề bằng mã LaTeX (Hóa \ce{} &amp; Toán)</span>
-                        <button onclick="toggleExamLatexPanel(false)" class="exam-snip-btn cancel">✕ Đóng</button>
+                        <span class="text-[11px] font-semibold" style="color:var(--accent);">Nhập đề bằng LaTeX</span>
+                        <button onclick="toggleExamLatexPanel(false)" class="exam-snip-btn cancel">Đóng</button>
                     </div>
                     <div class="flex items-center gap-1 flex-wrap">
-                        <button onclick="insertExamLatexSnippet('\\ce{', '}')" class="latex-chip-btn" title="Công thức/PT Hóa học">\ce{}</button>
+                        <button onclick="insertExamLatexSnippet('\\ce{', '}')" class="latex-chip-btn" title="Công thức Hóa học">\ce{}</button>
                         <button onclick="insertExamLatexSnippet('\\frac{', '}{}')" class="latex-chip-btn" title="Phân số">\frac</button>
-                        <button onclick="insertExamLatexSnippet('\\xrightarrow{', '}')" class="latex-chip-btn" title="Mũi tên phản ứng có điều kiện">→[đk]</button>
+                        <button onclick="insertExamLatexSnippet('\\xrightarrow{', '}')" class="latex-chip-btn" title="Mũi tên phản ứng">→[đk]</button>
                         <button onclick="insertExamLatexSnippet(' <=> ', '')" class="latex-chip-btn" title="Thuận nghịch">⇌</button>
-                        <button onclick="insertExamLatexSnippet('^{', '}')" class="latex-chip-btn" title="Số mũ / Điện tích">xⁿ</button>
+                        <button onclick="insertExamLatexSnippet('^{', '}')" class="latex-chip-btn" title="Số mũ">xⁿ</button>
                         <button onclick="insertExamLatexSnippet('_{', '}')" class="latex-chip-btn" title="Chỉ số dưới">H₂</button>
-                        <button onclick="insertExamLatexSnippet('\\Delta H^{\\circ}', '')" class="latex-chip-btn" title="Biến thiên Enthalpy">ΔH°</button>
-                        <button onclick="insertExamLatexSnippet('$', '$')" class="latex-chip-btn" title="Cặp dấu $...$">$$</button>
+                        <button onclick="insertExamLatexSnippet('\\Delta H^{\\circ}', '')" class="latex-chip-btn" title="Enthalpy">ΔH°</button>
+                        <button onclick="insertExamLatexSnippet('$', '$')" class="latex-chip-btn" title="Cặp dấu $">$$</button>
                     </div>
-                    <textarea id="examLatexInput" rows="4" oninput="renderExamLatexLivePreview()" placeholder="VD: Câu 1: Cho 5,6g \ce{Fe} tác dụng với dung dịch \ce{H2SO4} loãng. Tính $n_{H_2} = \frac{m}{M}$ và $\Delta H^\circ$." class="exam-latex-textarea"></textarea>
-                    <div class="text-[10px] font-bold" style="color:var(--text-muted);">Xem trước:</div>
+                    <textarea id="examLatexInput" rows="4" oninput="renderExamLatexLivePreview()" placeholder="VD: Cho 5,6g \ce{Fe} tác dụng với \ce{H2SO4} loãng..." class="exam-latex-textarea"></textarea>
+                    <div class="text-[10px] font-semibold" style="color:var(--text-muted);">Xem trước</div>
                     <div id="examLatexPreviewBox" class="exam-latex-preview">Nhập mã LaTeX ở trên để xem trước...</div>
                     <div class="flex items-center gap-1.5 flex-wrap justify-end pt-0.5">
-                        <button onclick="addExamLatexAsSheet()" class="exam-snip-btn" title="Lưu thành tờ đề trong ngăn Đề bài để cắt dùng nhiều lần">📄 Lưu vào Đề</button>
-                        <button onclick="pasteExamLatexToPage(true, false)" class="exam-snip-btn primary">📌 Dán vào vở</button>
-                        <button onclick="pasteExamLatexToPage(true, true)" class="exam-snip-btn" title="Dán và khóa vị trí chống Lasso">🔒 Dán &amp; Cố định</button>
+                        <button onclick="addExamLatexAsSheet()" class="exam-snip-btn">Lưu vào danh sách</button>
+                        <button onclick="pasteExamLatexToPage(true, false)" class="exam-snip-btn primary">Dán vào trang</button>
+                        <button onclick="pasteExamLatexToPage(true, true)" class="exam-snip-btn">Dán &amp; Khóa</button>
                     </div>
                 </div>
 
                 <div id="examPreviewViewport" class="exam-preview-viewport">
                     <div id="examEmptyState" class="exam-empty-state">
-                        <div class="text-sm font-bold mb-1" style="color:var(--text-main);">Chưa có đề bài / file nào</div>
-                        <div class="text-[11px] mb-3" style="color:var(--text-muted);">Chọn ảnh đề (JPG/PNG/HEIC), file PDF, Word (.docx), TXT hoặc kéo thả trực tiếp vào đây để xem nhiều trang và kéo cắt câu hỏi dán sang vở.</div>
-                        <button onclick="triggerExamFileInput()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-sky-500 text-slate-950">+ Chọn ảnh / File đề bài</button>
+                        <div class="text-xs font-semibold mb-1" style="color:var(--text-main);">Chưa có đề bài</div>
+                        <div class="text-[11px] mb-3" style="color:var(--text-muted);">Hỗ trợ ảnh (JPG, PNG), PDF, DOCX, TXT. Kéo thả tệp hoặc dán ảnh (Ctrl+V) vào đây.</div>
+                        <button onclick="triggerExamFileInput()" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition">Chọn tệp đề bài</button>
                     </div>
+                    <div id="examAllPagesList" class="exam-all-pages-list hidden"></div>
                     <canvas id="examPreviewCanvas" class="hidden"></canvas>
                     <div id="examFileViewerWrap" class="exam-file-viewer-wrap hidden">
                         <iframe id="examFileIframe" class="exam-file-iframe hidden" title="Xem tài liệu đính kèm"></iframe>
@@ -915,14 +866,13 @@
                     <span class="assistive-core-dot"></span>
                 </button>
                 <div id="ipadAssistiveMenu" class="assistive-quick-menu hidden">
-                    <button onclick="undoAction(); closeAssistiveMenu();" class="ast-menu-btn">↩ Hoàn tác</button>
-                    <button onclick="redoAction(); closeAssistiveMenu();" class="ast-menu-btn">↪ Làm lại</button>
-                    <button onclick="toggleDoubleTapEraser(); closeAssistiveMenu();" class="ast-menu-btn">🧹 Bút ⇄ Tẩy</button>
-                    <button onclick="fitA4ToScreen('page'); closeAssistiveMenu();" class="ast-menu-btn">🗐 Vừa trang</button>
-                    <button onclick="addNewPageToActiveNotebook(); closeAssistiveMenu();" class="ast-menu-btn">📄 +Trang mới</button>
-                    <button onclick="toggleExamDrawer(); closeAssistiveMenu();" class="ast-menu-btn">📋 Đề bài</button>
-                    <button onclick="toggleReadMode(); closeAssistiveMenu();" class="ast-menu-btn">📖 Chế độ Đọc</button>
-                    <button onclick="openHelpHotkeysModal('touch'); closeAssistiveMenu();" class="ast-menu-btn">⚙️ Cảm ứng</button>
+                    <button onclick="undoAction(); closeAssistiveMenu();" class="ast-menu-btn">Hoàn tác</button>
+                    <button onclick="redoAction(); closeAssistiveMenu();" class="ast-menu-btn">Làm lại</button>
+                    <button onclick="toggleDoubleTapEraser(); closeAssistiveMenu();" class="ast-menu-btn">Bút / Tẩy</button>
+                    <button onclick="fitA4ToScreen('page'); closeAssistiveMenu();" class="ast-menu-btn">Vừa trang</button>
+                    <button onclick="addNewPageToActiveNotebook(); closeAssistiveMenu();" class="ast-menu-btn">+ Trang mới</button>
+                    <button onclick="toggleExamDrawer(); closeAssistiveMenu();" class="ast-menu-btn">Đề bài</button>
+                    <button onclick="toggleReadMode(); closeAssistiveMenu();" class="ast-menu-btn">Chế độ đọc</button>
                 </div>
             </div>
 
@@ -952,6 +902,18 @@
                     <button onclick="addNewPageToActiveNotebook()" class="pres-btn" title="Thêm trang mới">+Trang</button>
                     <button onclick="togglePresentationMode(false)" class="pres-btn pres-exit" title="Thoát trình chiếu (Esc)">Thoát (Esc)</button>
                 </div>
+            </div>
+            <div id="inlineNoteTextEditor" class="inline-note-text-editor hidden" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()">
+                <div class="inline-text-toolbar">
+                    <button type="button" id="inlineTextSubBtn" onclick="applyInlineTextSubscript()" class="inline-tb-btn accent" title="Chuyển các số thành chỉ số chân (VD: H2SO4 -> H₂SO₄)">H₂ Chỉ số chân</button>
+                    <button type="button" onclick="adjustInlineTextSize(-2)" class="inline-tb-btn" title="Giảm cỡ chữ">A−</button>
+                    <span id="inlineTextSizeLbl" class="inline-tb-size">15</span>
+                    <button type="button" onclick="adjustInlineTextSize(2)" class="inline-tb-btn" title="Tăng cỡ chữ">A+</button>
+                    <div class="inline-tb-sep"></div>
+                    <button type="button" onclick="commitInlineNoteTextEditor()" class="inline-tb-btn primary" title="Lưu ghi chú (Ctrl+Enter)">Xong</button>
+                    <button type="button" onclick="closeInlineNoteTextEditor(false)" class="inline-tb-btn" title="Hủy (Esc)">✕</button>
+                </div>
+                <textarea id="inlineNoteTextArea" rows="1" placeholder="Nhập văn bản..." spellcheck="false"></textarea>
             </div>
         </main>
 
@@ -1329,10 +1291,10 @@
                             <div class="text-[11px] text-slate-300 mt-0.5">Dành cho máy tính Windows 10 &amp; 11 (64-bit). Đã tích hợp tính năng tự động cập nhật và chạy mượt mà không cần mạng.</div>
                         </div>
                         <div class="flex items-center gap-2 flex-wrap">
-                            <a href="https://github.com/mjnh00bs20101-debug/chemnote-win/releases/download/v15.16.0/ChemNote-Setup-15.16.0-win-x64.exe" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-[11px] shadow-md flex items-center gap-1 transition">
+                            <a href="https://github.com/mjnh00bs20101-debug/chemnote-win/releases/download/v15.17.0/ChemNote-Setup-15.17.0-win-x64.exe" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-[11px] shadow-md flex items-center gap-1 transition">
                                 <span>⬇ Tải Bản Setup (.exe)</span>
                             </a>
-                            <a href="https://github.com/mjnh00bs20101-debug/chemnote-win/releases/download/v15.16.0/ChemNote-Portable-15.16.0-win-x64.exe" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-[11px] flex items-center gap-1 transition">
+                            <a href="https://github.com/mjnh00bs20101-debug/chemnote-win/releases/download/v15.17.0/ChemNote-Portable-15.17.0-win-x64.exe" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-[11px] flex items-center gap-1 transition">
                                 <span>⚡ Bản Portable</span>
                             </a>
                             <a href="https://github.com/mjnh00bs20101-debug/chemnote-win/releases/latest" target="_blank" rel="noopener noreferrer" class="px-2 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-300 font-bold text-[11px] transition" title="Xem trên GitHub Releases">
@@ -1814,7 +1776,7 @@
                     </div>
                     <div>
                         <div class="font-extrabold text-sm" style="color:var(--text-main);">Tải ChemNote Cho Windows</div>
-                        <div class="text-[11px]" style="color:var(--text-muted);">Phiên bản v15.16.0 chính thức · Tự động cập nhật &amp; Chạy offline</div>
+                        <div class="text-[11px]" style="color:var(--text-muted);">Phiên bản v15.17.0 chính thức · Tự động cập nhật &amp; Chạy offline</div>
                     </div>
                 </div>
                 <button onclick="closeWindowsDownloadModal()" class="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold hover:opacity-80" style="background:rgba(148,163,184,0.16);color:var(--text-main);" title="Đóng (Esc)">✕</button>
@@ -1823,7 +1785,7 @@
                 <!-- THÔNG TIN PHIÊN BẢN -->
                 <div class="p-3 rounded-xl bg-sky-500/10 border border-sky-400/30 flex items-center justify-between gap-2 flex-wrap">
                     <div>
-                        <div class="font-extrabold text-[12px] text-sky-300">ChemNote Desktop v15.16.0 (Windows 64-bit)</div>
+                        <div class="font-extrabold text-[12px] text-sky-300">ChemNote Desktop v15.17.0 (Windows 64-bit)</div>
                         <div class="text-[11px] text-slate-300">Tương thích hoàn toàn Windows 10, Windows 11</div>
                     </div>
                     <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-extrabold text-[10.5px]">✓ Miễn phí 100%</span>
@@ -1842,9 +1804,9 @@
                             </div>
                             <span class="text-[10px] text-slate-400 font-bold shrink-0">~104 MB</span>
                         </div>
-                        <a href="https://github.com/mjnh00bs20101-debug/chemnote-win/releases/download/v15.16.0/ChemNote-Setup-15.16.0-win-x64.exe" target="_blank" rel="noopener noreferrer" class="w-full h-10 px-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs flex items-center justify-center gap-2 shadow-lg transition">
+                        <a href="https://github.com/mjnh00bs20101-debug/chemnote-win/releases/download/v15.17.0/ChemNote-Setup-15.17.0-win-x64.exe" target="_blank" rel="noopener noreferrer" class="w-full h-10 px-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs flex items-center justify-center gap-2 shadow-lg transition">
                             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                            <span>Tải Ngay ChemNote-Setup-15.16.0-win-x64.exe</span>
+                            <span>Tải Ngay ChemNote-Setup-15.17.0-win-x64.exe</span>
                         </a>
                     </div>
 
@@ -1857,9 +1819,9 @@
                             </div>
                             <span class="text-[10px] text-slate-400 font-bold shrink-0">~104 MB</span>
                         </div>
-                        <a href="https://github.com/mjnh00bs20101-debug/chemnote-win/releases/download/v15.16.0/ChemNote-Portable-15.16.0-win-x64.exe" target="_blank" rel="noopener noreferrer" class="w-full h-9 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-bold text-xs flex items-center justify-center gap-2 transition">
+                        <a href="https://github.com/mjnh00bs20101-debug/chemnote-win/releases/download/v15.17.0/ChemNote-Portable-15.17.0-win-x64.exe" target="_blank" rel="noopener noreferrer" class="w-full h-9 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-bold text-xs flex items-center justify-center gap-2 transition">
                             <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                            <span>Tải ChemNote-Portable-15.16.0-win-x64.exe</span>
+                            <span>Tải ChemNote-Portable-15.17.0-win-x64.exe</span>
                         </a>
                     </div>
                 </div>

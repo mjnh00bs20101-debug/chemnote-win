@@ -114,6 +114,9 @@ function closeAllPopovers() {
     if (typeof closeAtomHandwritingBox === 'function' && typeof atomHwState !== 'undefined' && atomHwState.open && (typeof atomHwPinned === 'undefined' || !atomHwPinned)) {
         closeAtomHandwritingBox();
     }
+    if (typeof inlineNoteTextState !== 'undefined' && inlineNoteTextState.active && typeof commitInlineNoteTextEditor === 'function') {
+        commitInlineNoteTextEditor();
+    }
     if (typeof closeAssistiveMenu === 'function') closeAssistiveMenu();
     document.getElementById('presentationHoverZone')?.classList?.remove('dock-pinned');
     if (isPageHudExpanded && appLibrary.ipadConfig?.pageHudCompact !== false) {
@@ -3568,10 +3571,10 @@ function syncPresenterPopoverUI() {
     document.getElementById('audienceLiveBadge')?.classList.toggle('hidden', !audOpen);
     const openBtn = document.getElementById('openAudienceWinBtn');
     if (openBtn) {
-        openBtn.textContent = audOpen ? '⏹ Đóng cửa sổ Bảng Trắng Học Sinh' : 'Mở cửa sổ Bảng Trắng Sạch';
+        openBtn.textContent = audOpen ? 'Đóng cửa sổ Bảng trắng' : 'Mở cửa sổ Bảng trắng';
         openBtn.className = audOpen
-            ? 'w-full h-8 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white transition'
-            : 'w-full h-8 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white transition';
+            ? 'w-full h-8 rounded-md bg-emerald-700 hover:bg-emerald-600 text-xs font-semibold text-white transition'
+            : 'w-full h-8 rounded-md bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white transition';
     }
     const followLbl = document.getElementById('audienceFollowZoomLbl');
     if (followLbl) {
@@ -3592,8 +3595,8 @@ function syncPresenterPopoverUI() {
     const recBtn = document.getElementById('cleanRecordActionBtn');
     if (recBtn) {
         recBtn.textContent = recOn
-            ? `⏹ Dừng & Lưu video (${formatRecDuration(Date.now() - cleanRecordStartTime)})`
-            : '⏺ Bắt đầu quay bảng sạch';
+            ? `Dừng & lưu video (${formatRecDuration(Date.now() - cleanRecordStartTime)})`
+            : 'Bắt đầu quay bảng trắng';
     }
     if (typeof syncPromoDemoUI === 'function') syncPromoDemoUI();
 }
@@ -3818,36 +3821,21 @@ function toggleCleanBoardRecording() {
 }
 
 function togglePresentationMode(force) {
-    if (typeof isPresentationMode === 'undefined') return;
-    const next = typeof force === 'boolean' ? force : !isPresentationMode;
-    if (next === isPresentationMode) {
-        syncPresentationModeUI();
-        return;
+    // Luôn giữ nguyên thanh công cụ (HUD) trên màn hình người dạy;
+    // chế độ trình chiếu chỉ mở/đóng cửa sổ Bảng Trắng sạch để Share vào Zoom / Google Meet.
+    if (typeof isPresentationMode !== 'undefined') isPresentationMode = false;
+    if (typeof document !== 'undefined' && document.body?.classList) {
+        document.body.classList.remove('presentation-mode');
     }
-    isPresentationMode = next;
     closeAllPopovers();
-    if (isPresentationMode) {
-        closePageGridModal();
-        document.getElementById('libraryHubModal')?.classList.add('hidden');
-        document.getElementById('helpHotkeysModal')?.classList.add('hidden');
-        document.getElementById('feedbackHubModal')?.classList.add('hidden');
-        document.getElementById('versionUpdateHubModal')?.classList.add('hidden');
-        document.getElementById('supportCommunityModal')?.classList.add('hidden');
-        document.getElementById('periodicHubModal')?.classList.add('hidden');
+    const audOpen = isAudienceWindowOpen();
+    const shouldOpen = typeof force === 'boolean' ? force : !audOpen;
+    if (shouldOpen) {
+        openAudienceProjectorWindow();
+    } else {
+        closeAudienceProjectorWindow();
     }
     syncPresentationModeUI();
-    syncPageQuickNavUI();
-    if (typeof resizeCanvas === 'function') resizeCanvas();
-    if (typeof fitA4ToScreen === 'function') fitA4ToScreen();
-    setTimeout(() => {
-        if (typeof resizeCanvas === 'function') resizeCanvas();
-        if (typeof fitA4ToScreen === 'function') fitA4ToScreen();
-    }, 60);
-    if (typeof showGestureToast === 'function') {
-        showGestureToast(isPresentationMode
-            ? 'Trình chiếu Meet/Zoom: Rê chuột góc phải dưới hoặc nhấn Esc để thoát'
-            : 'Đã thoát chế độ Trình chiếu');
-    }
 }
 
 // =========================================================================
@@ -5131,61 +5119,195 @@ function initExamDrawerEvents() {
                 handleExamFilesSelected({ target: { files: ev.dataTransfer.files } });
             }
         });
+        const resizeHandle = document.getElementById('examDrawerResizeHandle');
+        if (resizeHandle) {
+            let resizing = false, startX = 0, startW = 0;
+            resizeHandle.addEventListener('pointerdown', ev => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                resizing = true;
+                startX = ev.clientX;
+                startW = panel.getBoundingClientRect().width;
+                panel.classList.add('is-resizing');
+                resizeHandle.setPointerCapture?.(ev.pointerId);
+            });
+            resizeHandle.addEventListener('pointermove', ev => {
+                if (!resizing) return;
+                const maxW = Math.max(360, Math.round(window.innerWidth * 0.85));
+                const nextW = Math.max(280, Math.min(maxW, Math.round(startW + (startX - ev.clientX))));
+                panel.style.width = nextW + 'px';
+                syncExamHalfWidthBtnUI();
+            });
+            const endResize = () => {
+                resizing = false;
+                panel.classList.remove('is-resizing');
+            };
+            resizeHandle.addEventListener('pointerup', endResize);
+            resizeHandle.addEventListener('pointercancel', endResize);
+        }
+        window.addEventListener('paste', ev => {
+            if (!examDrawerState.open) return;
+            const activeEl = document.activeElement;
+            if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable)) return;
+            const items = ev.clipboardData?.items;
+            if (!items) return;
+            const imgFiles = [];
+            for (let i = 0; i < items.length; i++) {
+                if (items[i].type && items[i].type.startsWith('image/')) {
+                    const f = items[i].getAsFile();
+                    if (f) imgFiles.push(f);
+                }
+            }
+            if (imgFiles.length) {
+                ev.preventDefault();
+                handleExamFilesSelected({ target: { files: imgFiles } });
+            }
+        });
     }
-    if (!can || examDrawerEventsBound || typeof can.addEventListener !== 'function') return;
+    if (!vp || examDrawerEventsBound || typeof vp.addEventListener !== 'function') return;
     examDrawerEventsBound = true;
 
-    const getCanvasPoint = (ev) => {
-        const rect = can.getBoundingClientRect();
-        const rw = Math.max(1, rect.width || can.width || 1);
-        const rh = Math.max(1, rect.height || can.height || 1);
+    const examActivePointers = new Map();
+    let examPinchState = null;
+    let activeCropStageEl = null;
+
+    const applyExamZoomAnchored = (nextZoom, clientX, clientY) => {
+        const clamped = Math.max(0.5, Math.min(3.0, Math.round(nextZoom * 100) / 100));
+        const prevZoom = typeof examDrawerState.zoom === 'number' ? examDrawerState.zoom : 1;
+        if (Math.abs(clamped - prevZoom) < 0.005) return;
+        examDrawerState.zoom = clamped;
+        const zoomBtn = document.getElementById('examZoomPctBtn');
+        if (zoomBtn) zoomBtn.textContent = Math.round(clamped * 100) + '%';
+        const listEl = document.getElementById('examAllPagesList');
+        const vpRect = vp.getBoundingClientRect();
+        const relX = (clientX - vpRect.left) + vp.scrollLeft;
+        const relY = (clientY - vpRect.top) + vp.scrollTop;
+        const ratio = clamped / prevZoom;
+        if (listEl) {
+            listEl.style.width = Math.round(clamped * 100) + '%';
+        }
+        vp.scrollLeft = Math.max(0, relX * ratio - (clientX - vpRect.left));
+        vp.scrollTop = Math.max(0, relY * ratio - (clientY - vpRect.top));
+    };
+
+    vp.addEventListener('wheel', ev => {
+        if (!ev.ctrlKey && !ev.metaKey) return;
+        ev.preventDefault();
+        const cur = typeof examDrawerState.zoom === 'number' ? examDrawerState.zoom : 1;
+        const factor = ev.deltaY < 0 ? 1.12 : 0.89;
+        applyExamZoomAnchored(cur * factor, ev.clientX, ev.clientY);
+    }, { passive: false });
+
+    const getStagePoint = (stageEl, sheet, ev) => {
+        const rect = stageEl.getBoundingClientRect();
+        const rw = Math.max(1, rect.width);
+        const rh = Math.max(1, rect.height);
+        const sw = Math.max(100, sheet.width || 800);
+        const sh = Math.max(100, sheet.height || 1000);
         return {
-            x: Math.max(0, Math.min(can.width, (ev.clientX - rect.left) * (can.width / rw))),
-            y: Math.max(0, Math.min(can.height, (ev.clientY - rect.top) * (can.height / rh)))
+            x: Math.max(0, Math.min(sw, (ev.clientX - rect.left) * (sw / rw))),
+            y: Math.max(0, Math.min(sh, (ev.clientY - rect.top) * (sh / rh))),
+            pctX: Math.max(0, Math.min(100, ((ev.clientX - rect.left) / rw) * 100)),
+            pctY: Math.max(0, Math.min(100, ((ev.clientY - rect.top) / rh) * 100))
         };
     };
 
-    can.addEventListener('pointerdown', ev => {
+    const updateCropOverlayVisual = (stageEl, sheet, cr) => {
+        document.querySelectorAll('#examAllPagesList .exam-crop-overlay-box').forEach(b => b.classList.add('hidden'));
+        if (!stageEl || !sheet || !cr || cr.w < 2 || cr.h < 2) return;
+        const box = stageEl.querySelector('.exam-crop-overlay-box');
+        if (!box) return;
+        const sw = Math.max(100, sheet.width || 800);
+        const sh = Math.max(100, sheet.height || 1000);
+        box.style.left = (cr.x / sw * 100) + '%';
+        box.style.top = (cr.y / sh * 100) + '%';
+        box.style.width = (cr.w / sw * 100) + '%';
+        box.style.height = (cr.h / sh * 100) + '%';
+        box.classList.remove('hidden');
+    };
+
+    const startPinchIfTwoPointers = () => {
+        if (examActivePointers.size < 2) return;
+        examDrawerState.isDraggingCrop = false;
+        examDrawerState.dragStart = null;
+        activeCropStageEl = null;
+        const ptsArr = Array.from(examActivePointers.values());
+        const dist = Math.max(10, Math.hypot(ptsArr[1].x - ptsArr[0].x, ptsArr[1].y - ptsArr[0].y));
+        const midX = (ptsArr[0].x + ptsArr[1].x) * 0.5;
+        const midY = (ptsArr[0].y + ptsArr[1].y) * 0.5;
+        examPinchState = {
+            startDist: dist,
+            startZoom: typeof examDrawerState.zoom === 'number' ? examDrawerState.zoom : 1,
+            lastMidX: midX,
+            lastMidY: midY
+        };
+    };
+
+    vp.addEventListener('pointerdown', ev => {
         const sheets = appLibrary.examSheets || [];
         if (!sheets.length) return;
-        if (!examDrawerState.cropMode) {
-            if (vp) {
-                examDrawerState.panScroll = {
-                    active: true,
-                    startX: ev.clientX,
-                    startY: ev.clientY,
-                    scrollLeft: vp.scrollLeft || 0,
-                    scrollTop: vp.scrollTop || 0
-                };
-            }
+        examActivePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+        if (examActivePointers.size >= 2) {
+            ev.preventDefault();
+            startPinchIfTwoPointers();
             return;
         }
-        const pt = getCanvasPoint(ev);
+        if (!examDrawerState.cropMode) return;
+        const stageEl = ev.target?.closest?.('.exam-page-stage');
+        if (!stageEl) return;
+        const sIdx = Number(stageEl.dataset.sheetIdx);
+        const sheet = sheets[sIdx];
+        if (!sheet) return;
+        ev.preventDefault();
+        examDrawerState.activeSheetIndex = sIdx;
+        activeCropStageEl = stageEl;
+        const pt = getStagePoint(stageEl, sheet, ev);
         examDrawerState.isDraggingCrop = true;
-        examDrawerState.dragStart = pt;
+        examDrawerState.dragStart = { x: pt.x, y: pt.y };
         examDrawerState.cropRect = { x: pt.x, y: pt.y, w: 0, h: 0 };
         document.getElementById('examCropActionRow')?.classList.add('hidden');
-        renderExamDrawer();
+        updateCropOverlayVisual(stageEl, sheet, examDrawerState.cropRect);
     });
 
-    can.addEventListener('pointermove', ev => {
-        if (examDrawerState.panScroll?.active && vp) {
-            vp.scrollLeft = examDrawerState.panScroll.scrollLeft - (ev.clientX - examDrawerState.panScroll.startX);
-            vp.scrollTop = examDrawerState.panScroll.scrollTop - (ev.clientY - examDrawerState.panScroll.startY);
+    vp.addEventListener('pointermove', ev => {
+        if (examActivePointers.has(ev.pointerId)) {
+            examActivePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+        }
+        if (examPinchState && examActivePointers.size >= 2) {
+            ev.preventDefault();
+            const ptsArr = Array.from(examActivePointers.values());
+            const dist = Math.max(10, Math.hypot(ptsArr[1].x - ptsArr[0].x, ptsArr[1].y - ptsArr[0].y));
+            const midX = (ptsArr[0].x + ptsArr[1].x) * 0.5;
+            const midY = (ptsArr[0].y + ptsArr[1].y) * 0.5;
+            const nextZ = examPinchState.startZoom * (dist / examPinchState.startDist);
+            applyExamZoomAnchored(nextZ, midX, midY);
+            vp.scrollLeft -= (midX - examPinchState.lastMidX);
+            vp.scrollTop -= (midY - examPinchState.lastMidY);
+            examPinchState.lastMidX = midX;
+            examPinchState.lastMidY = midY;
             return;
         }
-        if (!examDrawerState.isDraggingCrop || !examDrawerState.dragStart) return;
-        const pt = getCanvasPoint(ev);
+        if (!examDrawerState.isDraggingCrop || !examDrawerState.dragStart || !activeCropStageEl) return;
+        const sheets = appLibrary.examSheets || [];
+        const sheet = sheets[examDrawerState.activeSheetIndex || 0];
+        if (!sheet) return;
+        ev.preventDefault();
+        const pt = getStagePoint(activeCropStageEl, sheet, ev);
         const x = Math.min(examDrawerState.dragStart.x, pt.x);
         const y = Math.min(examDrawerState.dragStart.y, pt.y);
         const w = Math.abs(pt.x - examDrawerState.dragStart.x);
         const h = Math.abs(pt.y - examDrawerState.dragStart.y);
         examDrawerState.cropRect = { x, y, w, h };
-        renderExamDrawer();
+        updateCropOverlayVisual(activeCropStageEl, sheet, examDrawerState.cropRect);
     });
 
-    const finishCropDrag = () => {
-        if (examDrawerState.panScroll) examDrawerState.panScroll.active = false;
+    const finishCropDrag = (ev) => {
+        if (ev && typeof ev.pointerId !== 'undefined') {
+            examActivePointers.delete(ev.pointerId);
+        }
+        if (examActivePointers.size < 2) {
+            examPinchState = null;
+        }
         if (!examDrawerState.isDraggingCrop) return;
         examDrawerState.isDraggingCrop = false;
         examDrawerState.dragStart = null;
@@ -5196,8 +5318,56 @@ function initExamDrawerEvents() {
             clearExamCropSelection();
         }
     };
-    can.addEventListener('pointerup', finishCropDrag);
-    can.addEventListener('pointercancel', finishCropDrag);
+
+    vp.addEventListener('pointerup', finishCropDrag);
+    vp.addEventListener('pointercancel', finishCropDrag);
+}
+
+function scrollToExamSheet(idx) {
+    examDrawerState.activeSheetIndex = idx;
+    const card = document.querySelector('#examAllPagesList .exam-page-card[data-sheet-idx="' + idx + '"]');
+    if (card && typeof card.scrollIntoView === 'function') {
+        card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+}
+
+function deleteExamSheetAt(idx) {
+    const sheets = appLibrary.examSheets || [];
+    if (idx < 0 || idx >= sheets.length) return;
+    sheets.splice(idx, 1);
+    examDrawerState.activeSheetIndex = Math.max(0, Math.min(sheets.length - 1, idx));
+    examDrawerState.cropRect = null;
+    document.getElementById('examCropActionRow')?.classList.add('hidden');
+    persistLibrary();
+    renderExamDrawer(true);
+}
+
+function insertExamSheetAt(idx) {
+    examDrawerState.activeSheetIndex = idx;
+    insertFullExamSheetToCanvas(false);
+}
+
+function syncExamHalfWidthBtnUI() {
+    const panel = document.getElementById('examDrawerPanel');
+    const btn = document.getElementById('examHalfWidthBtn');
+    if (!panel || !btn) return;
+    const w = panel.getBoundingClientRect().width || parseInt(panel.style.width, 10) || 410;
+    const isWide = w >= Math.round(window.innerWidth * 0.45);
+    btn.classList.toggle('active', isWide);
+    btn.textContent = isWide ? 'Thu hẹp' : '1/2';
+}
+
+function toggleExamDrawerHalfWidth() {
+    const panel = document.getElementById('examDrawerPanel');
+    if (!panel) return;
+    const w = panel.getBoundingClientRect().width || parseInt(panel.style.width, 10) || 410;
+    const halfW = Math.round(window.innerWidth * 0.5);
+    if (w >= Math.round(window.innerWidth * 0.45)) {
+        panel.style.width = Math.min(410, window.innerWidth - 20) + 'px';
+    } else {
+        panel.style.width = halfW + 'px';
+    }
+    syncExamHalfWidthBtnUI();
 }
 
 function toggleExamDrawer(force) {
@@ -5721,26 +5891,44 @@ function toggleExamDrawerCropMode() {
 
 function setExamDrawerCropMode(enabled) {
     examDrawerState.cropMode = !!enabled;
+    if (!examDrawerState.cropMode) {
+        examDrawerState.cropRect = null;
+        document.getElementById('examCropActionRow')?.classList.add('hidden');
+        document.querySelectorAll('#examAllPagesList .exam-crop-overlay-box').forEach(b => b.classList.add('hidden'));
+    }
+    syncExamModeSegmentUI();
+}
+
+function syncExamModeSegmentUI() {
+    const isCrop = !!examDrawerState.cropMode;
     const btn = document.getElementById('examCropModeBtn');
     if (btn) {
-        btn.classList.toggle('active', examDrawerState.cropMode);
-        btn.textContent = examDrawerState.cropMode ? '✂️ Kéo cắt' : '✋ Cuộn xem';
+        btn.classList.toggle('active', isCrop);
+        btn.textContent = isCrop ? 'Đang cắt' : 'Cắt';
     }
-    if (examDrawerState.cropMode) {
-        examDrawerState.viewMode = 'crop';
-        renderExamDrawer();
-    } else {
-        clearExamCropSelection();
+    document.getElementById('examAllPagesList')?.classList.toggle('is-crop-mode', isCrop);
+}
+
+function pasteCroppedExamSmart(pinLock = false) {
+    const autoCollapse = !!document.getElementById('examAutoCollapseChk')?.checked;
+    if (typeof pasteCroppedExamToPage === 'function') {
+        pasteCroppedExamToPage(autoCollapse, pinLock);
     }
 }
 
-function toggleExamFileViewerMode() {
-    examDrawerState.viewMode = examDrawerState.viewMode === 'file' ? 'crop' : 'file';
-    if (examDrawerState.viewMode === 'file') {
-        examDrawerState.cropRect = null;
-        document.getElementById('examCropActionRow')?.classList.add('hidden');
-    }
+function adjustExamZoom(delta) {
+    const cur = typeof examDrawerState.zoom === 'number' ? examDrawerState.zoom : 1;
+    examDrawerState.zoom = Math.max(0.6, Math.min(2.4, Math.round((cur + delta) * 10) / 10));
     renderExamDrawer();
+}
+
+function resetExamZoom() {
+    examDrawerState.zoom = 1;
+    renderExamDrawer();
+}
+
+function toggleExamFileViewerMode() {
+    setExamDrawerCropMode(!examDrawerState.cropMode);
 }
 
 function getActiveExamCachedRecord(sheet) {
@@ -5855,59 +6043,57 @@ function setExamCropRect(x, y, w, h) {
     renderExamDrawer();
 }
 
-function renderExamDrawer() {
+let _lastExamListSignature = '';
+
+function renderExamDrawer(forceRebuild = false) {
     const sheets = appLibrary.examSheets || [];
     const total = sheets.length;
     const idx = total ? Math.max(0, Math.min(total - 1, examDrawerState.activeSheetIndex || 0)) : 0;
     examDrawerState.activeSheetIndex = idx;
 
     const counterEl = document.getElementById('examSheetCounterLabel');
-    if (counterEl) counterEl.textContent = total ? ((idx + 1) + '/' + total) : '0/0';
+    if (counterEl) counterEl.textContent = total + ' trang';
 
     const pickerEl = document.getElementById('examSheetPickerSelect');
     if (pickerEl) {
-        if (!total) {
+        if (total <= 1) {
             pickerEl.classList.add('hidden');
             pickerEl.innerHTML = '';
         } else {
             pickerEl.classList.remove('hidden');
             pickerEl.innerHTML = sheets.map((s, i) => {
-                const icon = s.fileType === 'pdf' ? '📕' : (s.docFormat === 'docx' ? '📘' : (s.fileType === 'text' ? '📄' : (s.fileType === 'file' ? '📎' : '🖼')));
-                const label = icon + ' ' + String(s.title || ('Tài liệu ' + (i + 1))).slice(0, 24);
+                const label = 'Trang ' + (i + 1) + ' — ' + String(s.title || '').slice(0, 20);
                 return '<option value="' + i + '" ' + (i === idx ? 'selected' : '') + '>' + escapeHTMLAttr(label) + '</option>';
             }).join('');
             pickerEl.value = String(idx);
         }
     }
 
-    const cropBtn = document.getElementById('examCropModeBtn');
-    if (cropBtn) {
-        cropBtn.classList.toggle('active', !!examDrawerState.cropMode);
-        cropBtn.textContent = examDrawerState.cropMode ? '✂️ Kéo cắt' : '✋ Cuộn xem';
-    }
+    syncExamModeSegmentUI();
+    const zoomBtn = document.getElementById('examZoomPctBtn');
+    const ez = typeof examDrawerState.zoom === 'number' ? examDrawerState.zoom : 1;
+    if (zoomBtn) zoomBtn.textContent = Math.round(ez * 100) + '%';
 
     const emptyEl = document.getElementById('examEmptyState');
+    const listEl = document.getElementById('examAllPagesList');
     const can = document.getElementById('examPreviewCanvas');
-    const metaBar = document.getElementById('examFileMetaBar');
     const viewerWrap = document.getElementById('examFileViewerWrap');
     const iframeEl = document.getElementById('examFileIframe');
     const textEl = document.getElementById('examFileTextView');
-    if (!can) return;
 
-    // Luôn ẩn iframe cũ để chống 100% lỗi màn hình trắng trên iPadOS Safari/PWA & CSP frame-ancestors
     iframeEl?.classList.add('hidden');
+    can?.classList.add('hidden');
 
     const loading = examDrawerState.loadingStatus;
     if (loading && loading.active) {
         emptyEl?.classList.add('hidden');
-        can.classList.add('hidden');
+        listEl?.classList.add('hidden');
         document.getElementById('examCropActionRow')?.classList.add('hidden');
         if (viewerWrap) viewerWrap.classList.remove('hidden');
         if (textEl) {
             textEl.classList.remove('hidden');
             textEl.classList.add('exam-rich-view');
             textEl.innerHTML = '<div class="exam-loading-card">'
-                + '<div class="exam-loading-spinner">⏳</div>'
                 + '<div class="exam-loading-title">' + escapeHTMLAttr(loading.title) + '</div>'
                 + '<div class="exam-loading-sub">' + escapeHTMLAttr(loading.detail || 'Đang xử lý tệp...') + '</div>'
                 + '</div>';
@@ -5915,14 +6101,49 @@ function renderExamDrawer() {
         return;
     }
 
+    viewerWrap?.classList.add('hidden');
+
     if (!total) {
         emptyEl?.classList.remove('hidden');
-        can.classList.add('hidden');
-        metaBar?.classList.add('hidden');
-        viewerWrap?.classList.add('hidden');
+        listEl?.classList.add('hidden');
+        _lastExamListSignature = '';
         document.getElementById('examCropActionRow')?.classList.add('hidden');
         return;
     }
+
+    emptyEl?.classList.add('hidden');
+    if (listEl) {
+        listEl.classList.remove('hidden');
+        listEl.style.width = Math.round(ez * 100) + '%';
+        const sig = sheets.map(s => (s.id || '') + ':' + (s.width || 0) + 'x' + (s.height || 0)).join('|');
+        if (forceRebuild || sig !== _lastExamListSignature) {
+            _lastExamListSignature = sig;
+            listEl.innerHTML = sheets.map((s, i) => {
+                const title = String(s.title || s.fileName || ('Trang ' + (i + 1)));
+                return '<div class="exam-page-card" data-sheet-idx="' + i + '">'
+                    + '<div class="exam-page-card-bar">'
+                    + '<span class="truncate font-medium">Trang ' + (i + 1) + ' · ' + escapeHTMLAttr(title) + '</span>'
+                    + '<div class="flex items-center gap-1 shrink-0">'
+                    + '<button onclick="insertExamSheetAt(' + i + ')" class="exam-snip-btn" title="Dán nguyên trang này thành ảnh trên note">Dán trang</button>'
+                    + '<button onclick="deleteExamSheetAt(' + i + ')" class="exam-snip-btn cancel" title="Xóa trang này">✕</button>'
+                    + '</div>'
+                    + '</div>'
+                    + '<div class="exam-page-stage" data-sheet-idx="' + i + '">'
+                    + '<img class="exam-page-img" src="' + escapeHTMLAttr(s.src || '') + '" alt="Trang ' + (i + 1) + '" draggable="false" />'
+                    + '<div class="exam-crop-overlay-box hidden"></div>'
+                    + '</div>'
+                    + '</div>';
+            }).join('');
+        }
+        // Đồng bộ khung cắt nếu đang có vùng chọn
+        if (!examDrawerState.cropRect) {
+            listEl.querySelectorAll('.exam-crop-overlay-box').forEach(b => b.classList.add('hidden'));
+        }
+    }
+    return;
+}
+
+function _legacyRenderExamDrawerUnused() {
 
     emptyEl?.classList.add('hidden');
     const sheet = sheets[idx];
@@ -6033,6 +6254,9 @@ function renderExamDrawer() {
     can.classList.remove('hidden');
     can.style.cursor = examDrawerState.cropMode ? 'crosshair' : 'grab';
     can.style.touchAction = examDrawerState.cropMode ? 'none' : 'pan-x pan-y';
+    const curZoom = typeof examDrawerState.zoom === 'number' ? examDrawerState.zoom : 1;
+    can.style.width = Math.round(curZoom * 100) + '%';
+    can.style.maxWidth = curZoom > 1 ? 'none' : '100%';
 
     const W = Math.max(100, sheet.width || 800);
     const H = Math.max(100, sheet.height || 1000);
@@ -6129,7 +6353,8 @@ function pasteCroppedExamToPage(autoCollapse = false, lockImmediately = false) {
     const rh = Math.max(10, Math.min(sheetH - ry, Math.round(cr.h)));
 
     let croppedDataUrl = sheet.src;
-    const imgEl = examImageCache.get(sheet.id);
+    const domImg = document.querySelector('#examAllPagesList .exam-page-stage[data-sheet-idx="' + idx + '"] img.exam-page-img');
+    const imgEl = (domImg && domImg.complete && domImg.naturalWidth > 0) ? domImg : examImageCache.get(sheet.id);
     if (imgEl && imgEl.complete && imgEl.naturalWidth > 0 && typeof document.createElement === 'function') {
         const sx = imgEl.naturalWidth / sheetW;
         const sy = imgEl.naturalHeight / sheetH;
@@ -6155,11 +6380,12 @@ function pasteCroppedExamToPage(autoCollapse = false, lockImmediately = false) {
     }
     insertDataUrlImageToPage(croppedDataUrl, rw, rh, { fromExam: true, locked: !!lockImmediately });
     clearExamCropSelection();
+    setExamDrawerCropMode(false);
     if (autoCollapse) toggleExamDrawer(false);
     if (typeof showGestureToast === 'function') {
         showGestureToast(lockImmediately
-            ? '🔒 Đã dán & cố định đề bài (khóa kéo & miễn nhiễm Lasso)!'
-            : 'Đã dán câu hỏi vào trang viết — chỉnh vị trí xong bấm 📌 Cố định!');
+            ? 'Đã dán và khóa đề bài'
+            : 'Đã dán vào trang — chọn để di chuyển, phóng to hoặc khóa');
     }
     return true;
 }

@@ -10,10 +10,10 @@ let activePenStyle = 'fountain';
 let penSmoothing = 0.50;
 let penOpacity = 1.0;
 const APP_CURRENT_VERSION = {
-    version: '15.16.0',
-    versionCode: 38,
-    releasedAt: '2026-11-21',
-    title: 'v15.16.0 — Trợ Lý Hóa Học 5-in-1, Băng Che Ôn Bài, Flashcard, Thước Ảo & Tách Nền Ảnh'
+    version: '15.17.0',
+    versionCode: 39,
+    releasedAt: '2026-12-07',
+    title: 'v15.17.0 — Tự Động Ghép Vòng Chung Cạnh (Ấn Bên Cạnh Chuẩn ChemDraw) & Đồng Bộ Bản Mới Nhất'
 };
 const DEFAULT_FAVORITE_COLORS = ['#111827', '#0ea5e9', '#fb7185', '#10b981', '#fbbf24'];
 const DEFAULT_HIGHLIGHTER_COLORS = ['#fef08a', '#86efac', '#f9a8d4', '#7dd3fc', '#fdba74'];
@@ -164,8 +164,8 @@ let readTwoPageMode = true;
 let readPanState = { active: false, pointerId: null, lastX: 0, lastY: 0 };
 let examDrawerState = {
     open: false,
-    cropMode: true,
-    viewMode: 'crop',
+    cropMode: false,
+    viewMode: 'scroll',
     activeSheetIndex: 0,
     zoom: 1,
     cropRect: null,

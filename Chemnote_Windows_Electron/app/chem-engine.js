@@ -830,8 +830,75 @@ function stampRingAt(cx, cy, type) {
     const newAtoms = [], newBonds = [];
     const isPoly = POLYCYCLIC_RING_TYPES.has(type);
 
-    const hitAtom = findNearestAtom(cx, cy, 20);
-    const hitBond = !hitAtom ? findNearestBond(cx, cy, 18) : null;
+    const hitAtom = findNearestAtom(cx, cy, 18);
+    let hitBond = !hitAtom ? findNearestBond(cx, cy, 18) : null;
+    let forcedFuseDir = null;
+
+    // Smart ChemDraw-style Side-Tap Auto-Fusion:
+    // If user clicks beside an existing ring/bond (anywhere inside the footprint of an adjacent fused ring),
+    // automatically pick the nearest free exterior bond and fuse the two rings cleanly!
+    if (!hitAtom && !hitBond && !isPoly && Array.isArray(doc.bonds) && doc.bonds.length > 0) {
+        let bestCand = null;
+        const maxTapDist = Math.max(rad * 1.12, 46);
+        for (let bi = 0; bi < doc.bonds.length; bi++) {
+            const b = doc.bonds[bi];
+            const ba1 = doc.atoms.find(a => a.id === b.a1);
+            const ba2 = doc.atoms.find(a => a.id === b.a2);
+            if (!ba1 || !ba2) continue;
+            if (!canAddBondOrder(ba1, 1, doc) || !canAddBondOrder(ba2, 1, doc)) continue;
+            const bdx = ba2.x - ba1.x, bdy = ba2.y - ba1.y;
+            const bLen = Math.hypot(bdx, bdy);
+            if (bLen < R * 0.55 || bLen > R * 1.65) continue;
+            const bmx = (ba1.x + ba2.x) * 0.5, bmy = (ba1.y + ba2.y) * 0.5;
+            const bApothem = bLen / (2 * Math.tan(Math.PI / n));
+            const bRPoly = bLen / (2 * Math.sin(Math.PI / n));
+            const bnx = -bdy / bLen, bny = bdx / bLen;
+
+            // Gather neighboring atoms on this bond to identify which side is already occupied by an existing ring
+            const bAdj = [];
+            for (let k = 0; k < doc.bonds.length; k++) {
+                const ob = doc.bonds[k];
+                if (ob.id === b.id) continue;
+                if (ob.a1 === ba1.id || ob.a2 === ba1.id || ob.a1 === ba2.id || ob.a2 === ba2.id) {
+                    const oid = (ob.a1 === ba1.id || ob.a1 === ba2.id) ? ob.a2 : ob.a1;
+                    const oa = doc.atoms.find(a => a.id === oid);
+                    if (oa) bAdj.push(oa);
+                }
+            }
+
+            for (const side of [1, -1]) {
+                const snx = bnx * side, sny = bny * side;
+                const candCx = bmx + snx * bApothem;
+                const candCy = bmy + sny * bApothem;
+                const tapDist = Math.hypot(cx - candCx, cy - candCy);
+                if (tapDist > maxTapDist) continue;
+
+                // Reject side if an existing atom is right inside the candidate ring interior
+                const interiorBlocked = doc.atoms.some(a =>
+                    a.id !== ba1.id && a.id !== ba2.id &&
+                    Math.hypot(a.x - candCx, a.y - candCy) < bRPoly * 0.62
+                );
+                if (interiorBlocked) continue;
+
+                // Prefer the side opposite to existing adjacent atoms (exterior of existing ring)
+                let occupiedPenalty = 0;
+                if (bAdj.length > 0) {
+                    const avgX = bAdj.reduce((s, a) => s + a.x, 0) / bAdj.length;
+                    const avgY = bAdj.reduce((s, a) => s + a.y, 0) / bAdj.length;
+                    const dot = (avgX - bmx) * snx + (avgY - bmy) * sny;
+                    if (dot > 6) occupiedPenalty = 1000;
+                }
+                const score = tapDist + occupiedPenalty;
+                if (!bestCand || score < bestCand.score) {
+                    bestCand = { bond: b, nx: snx, ny: sny, score, tapDist };
+                }
+            }
+        }
+        if (bestCand && bestCand.score < maxTapDist) {
+            hitBond = bestCand.bond;
+            forcedFuseDir = { nx: bestCand.nx, ny: bestCand.ny };
+        }
+    }
 
     if (hitBond && !isPoly) {
         const a1 = doc.atoms.find(a => a.id === hitBond.a1);
@@ -849,17 +916,22 @@ function stampRingAt(cx, cy, type) {
             const rPoly = edgeLen / (2 * Math.sin(Math.PI / n));
             let nx = -dy / edgeLen, ny = dx / edgeLen;
 
-            const adjAtoms = (doc.bonds || [])
-                .filter(b => b.id !== hitBond.id && (b.a1 === a1.id || b.a2 === a1.id || b.a1 === a2.id || b.a2 === a2.id))
-                .map(b => doc.atoms.find(a => a.id === (b.a1 === a1.id || b.a1 === a2.id ? b.a2 : b.a1)))
-                .filter(Boolean);
+            if (forcedFuseDir) {
+                nx = forcedFuseDir.nx;
+                ny = forcedFuseDir.ny;
+            } else {
+                const adjAtoms = (doc.bonds || [])
+                    .filter(b => b.id !== hitBond.id && (b.a1 === a1.id || b.a2 === a1.id || b.a1 === a2.id || b.a2 === a2.id))
+                    .map(b => doc.atoms.find(a => a.id === (b.a1 === a1.id || b.a1 === a2.id ? b.a2 : b.a1)))
+                    .filter(Boolean);
 
-            if (adjAtoms.length > 0) {
-                const avgX = adjAtoms.reduce((s, a) => s + a.x, 0) / adjAtoms.length;
-                const avgY = adjAtoms.reduce((s, a) => s + a.y, 0) / adjAtoms.length;
-                if ((avgX - mx) * nx + (avgY - my) * ny > 0) { nx = -nx; ny = -ny; }
-            } else if ((cx - mx) * nx + (cy - my) * ny < 0) {
-                nx = -nx; ny = -ny;
+                if (adjAtoms.length > 0) {
+                    const avgX = adjAtoms.reduce((s, a) => s + a.x, 0) / adjAtoms.length;
+                    const avgY = adjAtoms.reduce((s, a) => s + a.y, 0) / adjAtoms.length;
+                    if ((avgX - mx) * nx + (avgY - my) * ny > 0) { nx = -nx; ny = -ny; }
+                } else if ((cx - mx) * nx + (cy - my) * ny < 0) {
+                    nx = -nx; ny = -ny;
+                }
             }
 
             const ringCx = mx + nx * apothem;
@@ -877,7 +949,7 @@ function stampRingAt(cx, cy, type) {
                 const lbl = cfg.hetero[k] || 'C';
                 const posX = ringCx + rPoly * Math.cos(ang);
                 const posY = ringCy + rPoly * Math.sin(ang);
-                const existing = findNearestAtom(posX, posY, 12);
+                const existing = findNearestAtom(posX, posY, 16);
                 if (existing && !ringVerts.includes(existing)) {
                     ringVerts.push(existing);
                 } else {
@@ -887,6 +959,10 @@ function stampRingAt(cx, cy, type) {
             }
             for (let k = 1; k < n; k++) {
                 const v1 = ringVerts[k], v2 = ringVerts[(k + 1) % n];
+                const alreadyBonded = (doc.bonds || []).some(b =>
+                    (b.a1 === v1.id && b.a2 === v2.id) || (b.a1 === v2.id && b.a2 === v1.id)
+                );
+                if (alreadyBonded) continue;
                 let order = cfg.dbl.includes(k) ? 2 : 1;
                 if ((type === 'benzene' || type === 'pyridine') && hitBond.order === 2) {
                     order = (k % 2 === 0) ? 2 : 1;
@@ -899,8 +975,8 @@ function stampRingAt(cx, cy, type) {
                 doc.bonds.push(nb); newBonds.push(nb);
             }
             enforceAllValenceAndHydrogens(doc);
-            ensureAutoNextPageIfNeeded(cy + rad);
-            showGestureToast('Đã ghép vòng chung cạnh!');
+            ensureAutoNextPageIfNeeded(ringCy + rPoly);
+            showGestureToast('⬡ Đã tự động ghép vòng chung cạnh!');
             persistLibrary(); renderAll(); return;
         }
     }
@@ -2690,9 +2766,15 @@ function detectTremorSafeCorners(work) {
         const lax = work[i].x - work[i - 1].x, lay = work[i].y - work[i - 1].y;
         const lbx = work[i + 1].x - work[i].x, lby = work[i + 1].y - work[i].y;
         const lla = Math.hypot(lax, lay), llb = Math.hypot(lbx, lby);
-        const localCos = (lla >= 2.2 && llb >= 2.2)
+        const localCos = (lla >= 1.4 && llb >= 1.4)
             ? Math.max(-1, Math.min(1, (lax * lbx + lay * lby) / (lla * llb)))
             : 1;
+
+        // Khóa ngay đỉnh đảo chiều gắt (chân chữ m, n, h, u, v, w — góc > 95°, cos < -0.08) để KHÔNG BAO GIỜ bị kéo ngắn nét xuống!
+        if (lla >= 1.5 && llb >= 1.5 && localCos < -0.08) {
+            isCorner[i] = true;
+            continue;
+        }
 
         let backIdx = i - 1;
         while (backIdx > 0 && Math.hypot(work[i].x - work[backIdx].x, work[i].y - work[backIdx].y) < 5.5 && (i - backIdx) < 3) {
@@ -2705,10 +2787,10 @@ function detectTremorSafeCorners(work) {
         const vbx = work[i].x - work[backIdx].x, vby = work[i].y - work[backIdx].y;
         const vfx = work[fwdIdx].x - work[i].x, vfy = work[fwdIdx].y - work[i].y;
         const lb = Math.hypot(vbx, vby), lf = Math.hypot(vfx, vfy);
-        if (lb < 1.2 || lf < 1.2) continue;
+        if (lb < 3.0 || lf < 3.0) continue;
         const macroCos = Math.max(-1, Math.min(1, (vbx * vfx + vby * vfy) / (lb * lf)));
-        // Bảo vệ mọi góc rẽ > ~50° (cos < 0.64): giữ sắc nét góc tam giác (60°), vuông (90°), ngũ giác (108°), lục giác (120°)
-        if (macroCos >= 0.64 && localCos >= 0.55) continue;
+        // Chỉ khóa các góc gãy nhọn thực sự (> 82°, cos < 0.14) — bảo toàn 100% chân chữ m/n/u/v/w nhưng vẫn mượt trọn nét cong o/a/e/c!
+        if (macroCos >= 0.14 || localCos >= 0.42) continue;
         const cCur = turnCross[i];
         const prevOsc = i > 1 && (turnCross[i - 1] * cCur < 0);
         const nxtOsc = i < n - 2 && (turnCross[i + 1] * cCur < 0);
@@ -2716,7 +2798,7 @@ function detectTremorSafeCorners(work) {
             work[i].x - (work[backIdx].x + work[fwdIdx].x) * 0.5,
             work[i].y - (work[backIdx].y + work[fwdIdx].y) * 0.5
         );
-        if (prevOsc && nxtOsc && dev < 4.0) {
+        if (prevOsc && nxtOsc && dev < 4.5) {
             continue;
         }
         isCorner[i] = true;
@@ -2759,10 +2841,11 @@ function alignStraightStemSubspans(work, isCorner, blendStrength) {
 function beautifyInkStrokePoints(pts, options = {}) {
     if (!Array.isArray(pts) || pts.length < 3) return pts;
 
+    // Chỉ khử các điểm trùng nhau dưới 0.85px để giữ NGUYÊN 100% dáng chữ người dùng viết, không làm méo hay mất nét!
     const clean = [{ ...pts[0] }];
     for (let i = 1; i < pts.length - 1; i++) {
         const prev = clean[clean.length - 1];
-        if (Math.hypot(pts[i].x - prev.x, pts[i].y - prev.y) >= 0.95) {
+        if (Math.hypot(pts[i].x - prev.x, pts[i].y - prev.y) >= 0.85) {
             clean.push({ ...pts[i] });
         }
     }
@@ -2777,33 +2860,18 @@ function beautifyInkStrokePoints(pts, options = {}) {
 
     const work = clean.map(p => ({ ...p }));
     const n = work.length;
-    const isCorner = detectTremorSafeCorners(work);
-    const eff = Math.max(0.05, smoothVal);
-    // Khử rung tay cực nhẹ, giữ nguyên 100% góc nhọn & đầu/đuôi nét (không co rút hay làm hở hình)
-    const lam = Math.min(0.28, 0.08 + eff * 0.20);
-    const mu = -lam * 0.52;
-    const passes = [lam, mu];
 
-    for (let p = 0; p < passes.length; p++) {
-        const factor = passes[p];
-        const snap = work.map(pt => ({ x: pt.x, y: pt.y }));
-        for (let i = 1; i < n - 1; i++) {
-            if (isCorner[i]) continue;
-            // Giảm làm mượt ở sát đầu/đuôi nét để không bao giờ kéo tụt nét đuôi gây hở hình
-            const edgeWeight = (i === 1 || i === n - 2) ? 0.30 : 1.0;
-            const prev = snap[i - 1], cur = snap[i], nxt = snap[i + 1];
-            const la = Math.hypot(cur.x - prev.x, cur.y - prev.y);
-            const lb = Math.hypot(nxt.x - cur.x, nxt.y - cur.y);
-            const lSum = la + lb;
-            if (lSum < 0.05) continue;
-            const targetX = (prev.x * lb + nxt.x * la) / lSum;
-            const targetY = (prev.y * lb + nxt.y * la) / lSum;
-            work[i].x = cur.x + (targetX - cur.x) * factor * edgeWeight;
-            work[i].y = cur.y + (targetY - cur.y) * factor * edgeWeight;
-        }
+    // CHỈ DỪNG Ở LÀM MƯỢT RUNG TAY CỰC NHẸ (1 lượt duy nhất, biên độ <= 0.14):
+    // Tuyệt đối không can thiệp sửa dáng chữ, không làm biến dạng chữ khi nhấc bút!
+    const wSide = 0.05 + smoothVal * 0.10; // 0.05..0.145
+    const snap = work.map(pt => ({ x: pt.x, y: pt.y }));
+    for (let i = 1; i < n - 1; i++) {
+        const ew = (i === 1 || i === n - 2) ? 0.45 : 1.0;
+        const ws = wSide * ew;
+        const wc = 1.0 - 2.0 * ws;
+        work[i].x = snap[i - 1].x * ws + snap[i].x * wc + snap[i + 1].x * ws;
+        work[i].y = snap[i - 1].y * ws + snap[i].y * wc + snap[i + 1].y * ws;
     }
-
-    alignStraightStemSubspans(work, isCorner, Math.min(0.32, 0.12 + eff * 0.20));
 
     for (let i = 1; i < n - 1; i++) {
         if (typeof work[i].p === 'number' && typeof work[i - 1].p === 'number' && typeof work[i + 1].p === 'number') {
@@ -3377,6 +3445,19 @@ canvas.addEventListener('pointerdown', e => {
             mousePanState.pointerId = null;
         }
         if (typeof updateCanvasCursor === 'function') updateCanvasCursor();
+        // CHỐNG MẤT NÉT TRÊN IPAD: Nếu người dùng đã vẽ được nét thật (>= 3 điểm & di chuyển > 8px) rồi mới vô tình chạm thêm ngón/cổ tay thứ 2,
+        // PHẢI LƯU NÉT ĐÃ VIẾT vào trang trước khi chuyển sang đa chạm — tuyệt đối không xóa mất nét đang viết!
+        if (currentInkStroke && Array.isArray(currentInkStroke.points) && currentInkStroke.points.length >= 3 && pointerMaxMoveDist > 8) {
+            try {
+                const docSave = getDoc();
+                if (docSave) {
+                    if (!docSave.inkStrokes) docSave.inkStrokes = [];
+                    stripTransientInkFields(currentInkStroke);
+                    docSave.inkStrokes.push(currentInkStroke);
+                    if (typeof invalidateInkBaseLayerCache === 'function') invalidateInkBaseLayerCache();
+                }
+            } catch (_) {}
+        }
         isDrawing = false; currentInkStroke = null; activeStrokePointerId = null; currentLaserStroke = null;
         dragStartAtom = null; dragStartPos = null; previewChainPoints = [];
         activeMoveTarget = null; activeExtraDragItem = null;
@@ -3447,31 +3528,7 @@ canvas.addEventListener('pointerdown', e => {
     }
 
     if (activePointers.size === 1 && e.pointerType === 'touch' && !isFineChinaStylus) {
-        const rectEdge = typeof getFastCanvasRect === 'function' ? getFastCanvasRect() : canvas.getBoundingClientRect();
-        const canvasW = rectEdge.width || cssWidth || 800;
-        const localTouchX = e.clientX - (rectEdge.left || 0);
-        const isLeftHanded = ipadCfg.handedness === 'left';
-        const nearDrawerEdge = ipadCfg.edgeSwipeExamDrawer !== false && (
-            (!isLeftHanded && localTouchX >= canvasW - 28) ||
-            (isLeftHanded && localTouchX <= 28)
-        );
-        if (nearDrawerEdge) {
-            singleFingerPanState = {
-                active: true, pointerId: e.pointerId,
-                startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY,
-                startTime: performance.now(), isEdgeSwipe: true
-            };
-            return;
-        }
-        const sfMode = window.unifiedTool === 'pen_pan'
-            ? 'pan'
-            : (ipadCfg.singleFingerMode || 'pan');
-        if (sfMode === 'ignore') {
-            pointerDownTime = performance.now();
-            pointerMaxMoveDist = 0;
-            pointerDownSnapshot = null;
-            return;
-        }
+        const sfMode = window.unifiedTool === 'pen_pan' ? 'pan' : 'draw';
         if (sfMode === 'pan') {
             const touchW = screenToWorld(e.clientX, e.clientY);
             const curSelImg = getSelectedImageObj();
@@ -3554,7 +3611,7 @@ canvas.addEventListener('pointerdown', e => {
         );
         const noActiveOverlay = !selImg && !lassoSelection.active && (!activeRingGizmo.active || isContinuingEmptyDoubleTap);
         const primaryBtn = (e.pointerType && e.pointerType !== 'mouse') || e.button === 0;
-        const dblEnabled = (ipadCfg.doubleTapAction || 'eraser') !== 'off';
+        const dblEnabled = false;
         pointerDownClientPos = { x: e.clientX, y: e.clientY };
         pointerDownTime = performance.now();
         pointerMaxMoveDist = 0;
@@ -3797,8 +3854,28 @@ canvas.addEventListener('pointerdown', e => {
             rotateNewmanBackBy(hitNewman, doc, Math.PI / 6);
             return;
         }
+        const nearA = findNearestAtom(localW.x, localW.y, 28);
+        if (activeChemSymTool === 'sym_plus') {
+            if (nearA && nearA.label) {
+                const normLbl = String(nearA.label).trim().replace(/₂/g, '2');
+                if (normLbl === 'H2O' || normLbl === 'OH2') {
+                    saveHistorySnapshot();
+                    nearA.label = 'H3O+';
+                    window.lastActiveChemAtomId = nearA.id;
+                    persistLibrary(); renderAll(); return;
+                }
+            }
+            const hitTxt = (doc.texts || []).find(tx => Math.hypot(tx.x - localW.x, tx.y - localW.y) < 32);
+            if (hitTxt && hitTxt.text) {
+                const normTxt = String(hitTxt.text).trim().replace(/₂/g, '2');
+                if (normTxt === 'H2O' || normTxt === 'OH2') {
+                    saveHistorySnapshot();
+                    hitTxt.text = hitTxt.plainMode ? 'H₃O⁺' : 'H3O+';
+                    persistLibrary(); renderAll(); return;
+                }
+            }
+        }
         saveHistorySnapshot();
-        const nearA = findNearestAtom(localW.x, localW.y, 26);
         const sm = { id: genId('sym'), x: nearA ? nearA.x : localW.x, y: nearA ? nearA.y : localW.y, type: activeChemSymTool, angle: 0, color: penColor };
         if (!doc.chemSymbols) doc.chemSymbols = [];
         doc.chemSymbols.push(sm);
@@ -3830,19 +3907,8 @@ canvas.addEventListener('pointerdown', e => {
         persistLibrary(); renderAll(); return;
     }
     if (t === 'chem_text') {
-        openCustomDialog({
-            title: 'Điều kiện phản ứng / Ghi chú',
-            defaultValue: 'H2SO4, t0',
-            onConfirm: (raw) => {
-                if (!raw || !raw.trim()) return;
-                saveHistorySnapshot();
-                const formatted = raw.trim().replace(/\bt0\b|\bto\b/g, 't°').replace(/\/\\|\bDelta\b/g, 'Δ');
-                if (!doc.texts) doc.texts = [];
-                doc.texts.push({ id: genId('txt'), x: localW.x, y: localW.y, text: formatted, color: penColor, size: 14 });
-                ensureAutoNextPageIfNeeded(localW.y);
-                persistLibrary(); renderAll();
-            }
-        });
+        const hitTxt = (doc.texts || []).find(tx => Math.hypot(tx.x - localW.x, tx.y - localW.y) < 36);
+        openInlineNoteTextEditor(localW, hitTxt || null);
         return;
     }
 
@@ -4425,21 +4491,15 @@ const handleCanvasPointerMove = e => {
         const rawEvents = (typeof e.getCoalescedEvents === 'function') ? e.getCoalescedEvents() : null;
         const evList = (rawEvents && rawEvents.length) ? rawEvents : [e];
         const pts = currentInkStroke.points;
-        const smoothFactor = typeof currentInkStroke.smoothing === 'number'
-            ? currentInkStroke.smoothing
-            : (typeof penSmoothing === 'number' ? penSmoothing : 0.50);
-        const refineOn = typeof appLibrary === 'undefined' || appLibrary.penAutoRefine !== false;
-        const useSmooth = refineOn && smoothFactor > 0.01;
         const ls = currentInkStroke._liveState;
         const isPenPtr = e.pointerType === 'pen';
         const isHlStroke = currentInkStroke.mode === 'highlighter';
         const baseStartTs = (ls && typeof ls.startTs === 'number') ? ls.startTs : nowMove;
         const hlStepBase = Math.max(2.6, Math.min(7.2, (currentInkStroke.width || 14) * 0.24));
+        // Giữ mật độ điểm tự nhiên cao (0.65–1.15px) để đường cong Quadratic Bézier mượt ngay từ lúc viết, không cần sửa nét sau
         const minStepW = isHlStroke
             ? (hlStepBase / Math.max(0.5, zoom))
-            : (useSmooth
-                ? Math.max(isPenPtr ? 0.55 : 0.80, (0.68 + smoothFactor * 0.78) / Math.max(0.5, zoom))
-                : Math.max(0.5, 0.9 / Math.max(0.5, zoom)));
+            : Math.min(1.15, Math.max(isPenPtr ? 0.65 : 0.80, 0.85 / Math.max(0.65, zoom)));
 
         for (let i = 0; i < evList.length; i++) {
             const ce = evList[i];
@@ -4454,33 +4514,17 @@ const handleCanvasPointerMove = e => {
 
             let outX = ptW.x;
             let outY = ptW.y;
-            if ((useSmooth || isHlStroke) && ls) {
+            if (ls) {
                 const rawDist = Math.hypot(ptW.x - ls.lastRawX, ptW.y - ls.lastRawY);
-                if (rawDist < (isHlStroke ? 0.45 : 0.18) && i < evList.length - 1) continue;
-                let alpha;
-                if (isHlStroke) {
-                    const dtSample = Math.max(2, Math.min(40, ceTs - (ls.lastTs || baseStartTs)));
-                    const instSpd = rawDist / dtSample;
-                    ls.vel = (ls.vel || 0) * 0.55 + instSpd * 0.45;
-                    const velRamp = Math.min(1, ls.vel / 0.55);
-                    alpha = Math.max(0.36, Math.min(0.74, 0.42 + velRamp * 0.30));
-                } else {
-                    // Phát hiện góc rẽ trực tiếp khi đang vẽ: nếu đổi hướng mạnh -> snap ngay tới đỉnh để góc nhọn sắc nét!
-                    let cornerSnapBoost = 0;
-                    if (prev0 && rawDist >= 0.8) {
-                        const vx1 = ls.lastRawX - prev0.x, vy1 = ls.lastRawY - prev0.y;
-                        const vx2 = ptW.x - ls.lastRawX, vy2 = ptW.y - ls.lastRawY;
-                        const l1 = Math.hypot(vx1, vy1);
-                        if (l1 >= 1.2) {
-                            const turnCos = (vx1 * vx2 + vy1 * vy2) / (l1 * rawDist);
-                            if (turnCos < 0.65) cornerSnapBoost = 0.45;
-                        }
-                    }
-                    const speedBoost = Math.min(1, rawDist / 7) * 0.28;
-                    const minA = isPenPtr ? 0.66 : 0.58;
-                    const baseAlpha = Math.max(minA, (isPenPtr ? 0.92 : 0.88) - smoothFactor * 0.28);
-                    alpha = Math.max(minA, Math.min(1.0, baseAlpha + speedBoost + cornerSnapBoost));
-                }
+                if (rawDist < (isHlStroke ? 0.45 : 0.25) && i < evList.length - 1) continue;
+                const dtSample = Math.max(2, Math.min(40, ceTs - (ls.lastTs || baseStartTs)));
+                const instSpd = rawDist / dtSample;
+                ls.vel = (ls.vel || 0) * 0.60 + instSpd * 0.40;
+                const velRamp = Math.min(1, ls.vel / 0.75);
+                // Lọc rung tay siêu nhẹ theo thời gian thực (bám đầu bút ~78–96%), tuyệt đối không tạo góc nhọn hay trễ nét
+                const alpha = isHlStroke
+                    ? Math.max(0.40, Math.min(0.78, 0.44 + velRamp * 0.32))
+                    : (isPenPtr ? (0.78 + velRamp * 0.18) : (0.68 + velRamp * 0.24));
                 ls.filtX += (ptW.x - ls.filtX) * alpha;
                 ls.filtY += (ptW.y - ls.filtY) * alpha;
                 ls.lastRawX = ptW.x;
@@ -4500,7 +4544,7 @@ const handleCanvasPointerMove = e => {
                 pts.push({
                     x: outX,
                     y: outY,
-                    p: useSmooth ? (prevP * 0.48 + ceP * 0.52) : ceP,
+                    p: prevP * 0.45 + ceP * 0.55,
                     t: relT
                 });
             }
@@ -4513,10 +4557,8 @@ const handleCanvasPointerMove = e => {
         const tipRelT = Math.max(lastPrevT + 0.5, Number((tipTs - baseStartTs).toFixed(2)));
         const rawTipP = getRawPointerPressure(e, lastPrevP);
         const smoothTipP = lastPrevP * 0.72 + rawTipP * 0.28;
-        if ((useSmooth || isHlStroke) && ls) {
-            const tipFollow = isHlStroke
-                ? 0.58
-                : Math.max(isPenPtr ? 0.65 : 0.40, (isPenPtr ? 0.93 : 0.86) - smoothFactor * 0.32);
+        if (ls) {
+            const tipFollow = isHlStroke ? 0.62 : (isPenPtr ? 0.90 : 0.82);
             currentInkStroke.liveTip = {
                 x: ls.filtX + (localW.x - ls.filtX) * tipFollow,
                 y: ls.filtY + (localW.y - ls.filtY) * tipFollow,
@@ -4811,24 +4853,7 @@ function finishPointer(e) {
         multiTouchTapState.startMid = null;
         multiTouchTapState.endMid = null;
         multiTouchTapState.startPoints.clear();
-        if (shouldFire) {
-            if (maxPtrs === 2) {
-                executeConfiguredIpadAction(ipadCfg.twoFingerTapAction || 'undo', 'Chạm 2 ngón');
-            } else if (maxPtrs >= 3) {
-                executeConfiguredIpadAction(ipadCfg.threeFingerTapAction || 'redo', 'Chạm 3 ngón');
-            }
-        } else if (maxPtrs === 2 && ipadCfg.twoFingerSwipePage !== false && !zoomChanged && swStartMid && swEndMid && elapsed < 380) {
-            const dx = swEndMid.x - swStartMid.x;
-            const dy = swEndMid.y - swStartMid.y;
-            if (Math.abs(dx) >= 95 && Math.abs(dy) <= 55) {
-                if (typeof stepActivePage === 'function') {
-                    stepActivePage(dx < 0 ? 1 : -1);
-                    if (typeof showGestureToast === 'function') {
-                        showGestureToast(dx < 0 ? 'Vuốt 2 ngón: Trang sau' : 'Vuốt 2 ngón: Trang trước');
-                    }
-                }
-            }
-        }
+        // Không can thiệp cử chỉ chạm 2/3 ngón hay vuốt đổi trang để tránh ảnh hưởng cảm ứng chung
         if (zoomChanged && typeof renderAll === 'function') {
             renderAll();
         }
@@ -4879,8 +4904,8 @@ function finishPointer(e) {
             }
         }
     }
-    const maxTapMoveAllowed = (curToolTap === 'pen_ballpoint' && pointerDownIsStylusTap) ? 5.5 : 8;
-    const isQuickTap = pointerDownEligibleForDoubleTap && activePointers.size === 0 && tapDuration < 250 && pointerMaxMoveDist < maxTapMoveAllowed;
+    const maxTapMoveAllowed = (curToolTap === 'pen_ballpoint') ? 3.5 : 8;
+    const isQuickTap = pointerDownEligibleForDoubleTap && activePointers.size === 0 && tapDuration < 220 && pointerMaxMoveDist < maxTapMoveAllowed;
     const dblAction = (typeof appLibrary !== 'undefined' && appLibrary?.ipadConfig?.doubleTapAction) || 'eraser';
     const stylusSubDblTools = ['chem_bond', 'chem_wedge', 'chem_dash', 'chem_group', 'chem_move', 'chem_ring'];
     const isStylusSubTrigger = pointerDownIsStylusTap && stylusSubDblTools.includes(curToolTap);
@@ -5087,25 +5112,6 @@ function finishPointer(e) {
             if (typeof schedulePersistLibrary === 'function') schedulePersistLibrary(900); else persistLibrary();
             renderAll(); return;
         }
-        if (!currentInkStroke.snappedShape) {
-            try {
-                const minRev = 3;
-                if (currentInkStroke.mode !== 'highlighter' && appLibrary.scribbleEraseEnabled !== false && isScribbleEraseGesture(inkPts, minRev)) {
-                    const erasedCount = applyScribbleErase(inkPts, doc);
-                    if (erasedCount > 0) {
-                        currentInkStroke = null;
-                        if (typeof showGestureToast === 'function') {
-                            showGestureToast('Đã xoá ' + erasedCount + ' đối tượng bằng nét gạch (Goodnotes Scribble)');
-                        }
-                        if (typeof invalidateInkBaseLayerCache === 'function') invalidateInkBaseLayerCache();
-                        if (typeof schedulePersistLibrary === 'function') schedulePersistLibrary(900); else persistLibrary();
-                        renderAll(); return;
-                    }
-                }
-                // Không tự động đổi nét vẽ tay thành Mạch C / Vòng C ngay khi nhấc bút nhanh (0ms)
-                // để tránh viết/vẽ bình thường bị biến thành Carbon. Chỉ chuyển khi giữ đầu bút đủ thời gian delay.
-            } catch (_) {}
-        }
         stripTransientInkFields(currentInkStroke);
         const finalInkPts = currentInkStroke.points || [];
         if (!snappedKind && currentInkStroke.mode === 'highlighter' && finalInkPts.length >= 2) {
@@ -5113,15 +5119,8 @@ function finishPointer(e) {
                 currentInkStroke.points = beautifyHighlighterStrokePoints(finalInkPts, currentInkStroke.width || 14);
                 currentInkStroke._preSmoothed = true;
             } catch (_) {}
-        } else if (!snappedKind && currentInkStroke.mode !== 'highlighter' && finalInkPts.length >= 4) {
-            try {
-                currentInkStroke.points = beautifyInkStrokePoints(finalInkPts, {
-                    smoothing: currentInkStroke.smoothing,
-                    autoRefine: typeof appLibrary === 'undefined' || appLibrary.penAutoRefine !== false
-                });
-                currentInkStroke._preSmoothed = true;
-            } catch (_) {}
         }
+        // Không chỉnh sửa / biến dạng nét bút viết tay sau khi nhấc bút: nét đã đẹp ngay từ lúc viết!
         const committedStroke = currentInkStroke;
         let maxInkY = null;
         committedStroke.points.forEach(p => { if (maxInkY === null || p.y > maxInkY) maxInkY = p.y; });
@@ -7586,6 +7585,169 @@ function bootApp() {
     if (typeof bindAutoUpdateWakeListeners === 'function') {
         bindAutoUpdateWakeListeners();
     }
+}
+
+const SUBSCRIPT_DIGIT_MAP = { '0':'₀', '1':'₁', '2':'₂', '3':'₃', '4':'₄', '5':'₅', '6':'₆', '7':'₇', '8':'₈', '9':'₉' };
+const SUBSCRIPT_TO_ASCII_MAP = { '₀':'0', '₁':'1', '₂':'2', '₃':'3', '₄':'4', '₅':'5', '₆':'6', '₇':'7', '₈':'8', '₉':'9' };
+let inlineNoteTextState = { active: false, worldX: 0, worldY: 0, editingId: null, size: 15, color: '#0f172a' };
+
+function convertDigitsToSubscript(str) {
+    if (!str) return '';
+    if (/[0-9]/.test(str)) {
+        return str.replace(/[0-9]/g, d => SUBSCRIPT_DIGIT_MAP[d] || d);
+    }
+    if (/[₀-₉]/.test(str)) {
+        return str.replace(/[₀-₉]/g, d => SUBSCRIPT_TO_ASCII_MAP[d] || d);
+    }
+    return str;
+}
+
+function autoResizeInlineNoteTextarea() {
+    const ta = document.getElementById('inlineNoteTextArea');
+    if (!ta) return;
+    ta.style.height = 'auto';
+    ta.style.height = Math.max(28, ta.scrollHeight) + 'px';
+}
+
+function openInlineNoteTextEditor(localW, existingTxt = null) {
+    const wrap = document.getElementById('inlineNoteTextEditor');
+    const ta = document.getElementById('inlineNoteTextArea');
+    if (!wrap || !ta) return;
+
+    if (inlineNoteTextState.active) {
+        commitInlineNoteTextEditor();
+    }
+
+    const wx = existingTxt ? existingTxt.x : localW.x;
+    const wy = existingTxt ? existingTxt.y : localW.y;
+    const sz = existingTxt ? (existingTxt.size || 15) : 15;
+    const col = existingTxt ? (existingTxt.color || penColor) : penColor;
+
+    inlineNoteTextState = {
+        active: true,
+        worldX: wx,
+        worldY: wy,
+        editingId: existingTxt ? existingTxt.id : null,
+        size: sz,
+        color: col
+    };
+
+    const box = typeof getPageLayoutBox === 'function'
+        ? getPageLayoutBox(getActiveNotebook().activePageIndex || 0)
+        : { x: 0, y: getPageYOffset(getActiveNotebook().activePageIndex || 0) };
+    const vp = document.getElementById('deskViewport');
+    const vpW = vp ? vp.clientWidth : window.innerWidth;
+    const vpH = vp ? vp.clientHeight : window.innerHeight;
+    const sx = Math.max(12, Math.min(vpW - 260, (wx + box.x) * zoom + panX));
+    const sy = Math.max(46, Math.min(vpH - 90, (wy + box.y) * zoom + panY));
+
+    wrap.style.left = sx + 'px';
+    wrap.style.top = sy + 'px';
+    ta.value = existingTxt ? (existingTxt.text || '') : '';
+    ta.style.fontSize = Math.max(11, Math.round(sz * Math.max(0.75, Math.min(1.6, zoom)))) + 'px';
+    ta.style.color = col;
+    const sizeLbl = document.getElementById('inlineTextSizeLbl');
+    if (sizeLbl) sizeLbl.textContent = String(sz);
+
+    wrap.classList.remove('hidden');
+    autoResizeInlineNoteTextarea();
+
+    if (!ta.dataset.inlineBound) {
+        ta.dataset.inlineBound = '1';
+        ta.addEventListener('input', autoResizeInlineNoteTextarea);
+        ta.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Escape') {
+                ev.preventDefault();
+                closeInlineNoteTextEditor(false);
+            } else if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
+                ev.preventDefault();
+                commitInlineNoteTextEditor();
+            }
+        });
+    }
+    setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 10);
+}
+
+function applyInlineTextSubscript() {
+    const ta = document.getElementById('inlineNoteTextArea');
+    if (!ta) return;
+    const start = ta.selectionStart ?? 0;
+    const end = ta.selectionEnd ?? 0;
+    if (start !== end) {
+        const before = ta.value.slice(0, start);
+        const sel = ta.value.slice(start, end);
+        const after = ta.value.slice(end);
+        const replaced = convertDigitsToSubscript(sel);
+        ta.value = before + replaced + after;
+        ta.setSelectionRange(start, start + replaced.length);
+    } else {
+        ta.value = convertDigitsToSubscript(ta.value);
+        ta.setSelectionRange(ta.value.length, ta.value.length);
+    }
+    autoResizeInlineNoteTextarea();
+    ta.focus();
+}
+
+function adjustInlineTextSize(delta) {
+    inlineNoteTextState.size = Math.max(10, Math.min(48, (inlineNoteTextState.size || 15) + delta));
+    const ta = document.getElementById('inlineNoteTextArea');
+    const lbl = document.getElementById('inlineTextSizeLbl');
+    if (lbl) lbl.textContent = String(inlineNoteTextState.size);
+    if (ta) {
+        ta.style.fontSize = Math.max(11, Math.round(inlineNoteTextState.size * Math.max(0.75, Math.min(1.6, zoom)))) + 'px';
+        autoResizeInlineNoteTextarea();
+        ta.focus();
+    }
+}
+
+function commitInlineNoteTextEditor() {
+    if (!inlineNoteTextState.active) return;
+    const wrap = document.getElementById('inlineNoteTextEditor');
+    const ta = document.getElementById('inlineNoteTextArea');
+    const raw = ta ? ta.value : '';
+    const formatted = raw.trim().replace(/\bt0\b|\bto\b/g, 't°').replace(/\/\\|\bDelta\b/g, 'Δ');
+    const doc = getDoc();
+    if (doc) {
+        if (!doc.texts) doc.texts = [];
+        if (inlineNoteTextState.editingId) {
+            const idx = doc.texts.findIndex(x => x.id === inlineNoteTextState.editingId);
+            if (idx >= 0) {
+                saveHistorySnapshot();
+                if (!formatted) {
+                    doc.texts.splice(idx, 1);
+                } else {
+                    doc.texts[idx].text = formatted;
+                    doc.texts[idx].size = inlineNoteTextState.size;
+                    doc.texts[idx].plainMode = true;
+                }
+            }
+        } else if (formatted) {
+            saveHistorySnapshot();
+            doc.texts.push({
+                id: genId('txt'),
+                x: inlineNoteTextState.worldX,
+                y: inlineNoteTextState.worldY,
+                text: formatted,
+                color: inlineNoteTextState.color || penColor,
+                size: inlineNoteTextState.size || 15,
+                plainMode: true
+            });
+            ensureAutoNextPageIfNeeded(inlineNoteTextState.worldY);
+        }
+        persistLibrary();
+        renderAll();
+    }
+    inlineNoteTextState.active = false;
+    if (wrap) wrap.classList.add('hidden');
+}
+
+function closeInlineNoteTextEditor(commit = false) {
+    if (commit) {
+        commitInlineNoteTextEditor();
+        return;
+    }
+    inlineNoteTextState.active = false;
+    document.getElementById('inlineNoteTextEditor')?.classList.add('hidden');
 }
 
 if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', bootApp);
