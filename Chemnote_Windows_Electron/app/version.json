@@ -1,10 +1,10 @@
 {
-  "version": "15.17.0",
-  "versionCode": 39,
+  "version": "15.17.1",
+  "versionCode": 40,
   "releasedAt": "2026-12-07",
-  "title": "v15.17.0 — Tự Động Ghép Vòng Chung Cạnh (Ấn Bên Cạnh Chuẩn ChemDraw) & Đồng Bộ Toàn Bộ Bản Mới",
+  "title": "v15.17.1 — Nâng Cấp Lõi Viết Tay Siêu Mượt Chuẩn GoodNotes & Tự Động Ghép Vòng Chung Cạnh",
   "highlights": [
-    "Nâng cấp vẽ vòng thông minh: khi đã có sẵn 1 vòng, chỉ cần chạm/ấn bên cạnh bất kỳ cạnh ngoài nào là tự động bắt khớp và ghép 2 vòng chung cạnh (Naphtalen, Anthracen, Indol, Decalin...) mà không bị chồng nét hay trùng liên kết",
-    "Đồng bộ toàn bộ các cải tiến mới nhất (engine vẽ, renderer, UI Hub, style) giữa bản Web/iPad PWA Protected và bản Windows Desktop (.EXE)"
+    "Lõi viết tay thế hệ mới (One-Euro Velocity Stabilizer + làm mượt đường cong đa lượt giữ góc nhọn chữ): hết rung tay, nét cong tròn mềm mại tự nhiên, không bị gãy khúc răng cưa",
+    "Tự động ghép vòng chung cạnh khi chạm bên cạnh vòng sẵn có (chuẩn ChemDraw) & đồng bộ bản Web Protected + Windows (.EXE)"
   ]
 }

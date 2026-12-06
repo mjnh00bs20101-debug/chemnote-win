@@ -10,10 +10,10 @@ let activePenStyle = 'fountain';
 let penSmoothing = 0.50;
 let penOpacity = 1.0;
 const APP_CURRENT_VERSION = {
-    version: '15.17.0',
-    versionCode: 39,
+    version: '15.17.1',
+    versionCode: 40,
     releasedAt: '2026-12-07',
-    title: 'v15.17.0 — Tự Động Ghép Vòng Chung Cạnh (Ấn Bên Cạnh Chuẩn ChemDraw) & Đồng Bộ Bản Mới Nhất'
+    title: 'v15.17.1 — Nâng Cấp Lõi Viết Tay Siêu Mượt (Ổn Định Đường Cong Chuẩn GoodNotes) & Tự Ghép Vòng'
 };
 const DEFAULT_FAVORITE_COLORS = ['#111827', '#0ea5e9', '#fb7185', '#10b981', '#fbbf24'];
 const DEFAULT_HIGHLIGHTER_COLORS = ['#fef08a', '#86efac', '#f9a8d4', '#7dd3fc', '#fdba74'];

@@ -2842,40 +2842,71 @@ function beautifyInkStrokePoints(pts, options = {}) {
     if (!Array.isArray(pts) || pts.length < 3) return pts;
 
     // Chỉ khử các điểm trùng nhau dưới 0.85px để giữ NGUYÊN 100% dáng chữ người dùng viết, không làm méo hay mất nét!
-    const clean = [{ ...pts[0] }];
-    for (let i = 1; i < pts.length - 1; i++) {
-        const prev = clean[clean.length - 1];
-        if (Math.hypot(pts[i].x - prev.x, pts[i].y - prev.y) >= 0.85) {
-            clean.push({ ...pts[i] });
-        }
-    }
-    clean.push({ ...pts[pts.length - 1] });
-    if (clean.length < 4) return clean;
-
     const autoRefine = options.autoRefine !== false && (typeof appLibrary === 'undefined' || appLibrary.penAutoRefine !== false);
     const smoothVal = typeof options.smoothing === 'number'
         ? Math.max(0, Math.min(0.95, options.smoothing))
         : (typeof penSmoothing === 'number' ? Math.max(0, Math.min(0.95, penSmoothing)) : 0.50);
+
+    // Resample clean control points with optimal curve spacing (1.8–2.6px) while preserving sharp letter corners!
+    const minKeepDist = autoRefine && smoothVal > 0.05 ? (1.4 + smoothVal * 1.4) : 0.85;
+    const clean = [{ ...pts[0] }];
+    for (let i = 1; i < pts.length - 1; i++) {
+        const prev = clean[clean.length - 1];
+        const cur = pts[i];
+        const next = pts[i + 1];
+        const dPrev = Math.hypot(cur.x - prev.x, cur.y - prev.y);
+        // Always keep intentional sharp corners (e.g., A, M, N, V, 7) even if close!
+        let isCorner = false;
+        if (dPrev >= 0.9) {
+            const v1x = cur.x - prev.x, v1y = cur.y - prev.y;
+            const v2x = next.x - cur.x, v2y = next.y - cur.y;
+            const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
+            if (l1 > 0.5 && l2 > 0.5) {
+                const cosA = (v1x * v2x + v1y * v2y) / (l1 * l2);
+                if (cosA < 0.35) isCorner = true; // turn > ~70 deg
+            }
+        }
+        if (dPrev >= minKeepDist || isCorner) {
+            clean.push({ ...cur });
+        }
+    }
+    clean.push({ ...pts[pts.length - 1] });
+    if (clean.length < 4) return clean;
     if (!autoRefine || smoothVal <= 0.01) return clean;
 
     const work = clean.map(p => ({ ...p }));
     const n = work.length;
 
-    // CHỈ DỪNG Ở LÀM MƯỢT RUNG TAY CỰC NHẸ (1 lượt duy nhất, biên độ <= 0.14):
-    // Tuyệt đối không can thiệp sửa dáng chữ, không làm biến dạng chữ khi nhấc bút!
-    const wSide = 0.05 + smoothVal * 0.10; // 0.05..0.145
-    const snap = work.map(pt => ({ x: pt.x, y: pt.y }));
-    for (let i = 1; i < n - 1; i++) {
-        const ew = (i === 1 || i === n - 2) ? 0.45 : 1.0;
-        const ws = wSide * ew;
-        const wc = 1.0 - 2.0 * ws;
-        work[i].x = snap[i - 1].x * ws + snap[i].x * wc + snap[i + 1].x * ws;
-        work[i].y = snap[i - 1].y * ws + snap[i].y * wc + snap[i + 1].y * ws;
+    // Corner-Preserving Multi-Pass Curve Fairing (GoodNotes / Apple Notes feel):
+    // Smooths shaky curves & loops into silky continuous arcs while pinning sharp letter corners!
+    const passes = smoothVal >= 0.65 ? 4 : (smoothVal >= 0.30 ? 3 : 2);
+    const baseSide = 0.14 + smoothVal * 0.16; // 0.14..0.29
+    for (let pass = 0; pass < passes; pass++) {
+        const snap = work.map(pt => ({ x: pt.x, y: pt.y }));
+        const decay = Math.pow(0.85, pass);
+        for (let i = 1; i < n - 1; i++) {
+            const a = snap[i - 1], b = snap[i], d = snap[i + 1];
+            const v1x = b.x - a.x, v1y = b.y - a.y;
+            const v2x = d.x - b.x, v2y = d.y - b.y;
+            const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
+            let cornerPin = 1.0;
+            if (l1 > 0.4 && l2 > 0.4) {
+                const cosA = Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / (l1 * l2)));
+                // Preserve crisp corners (< ~72 deg interior bend), fully smooth gentle curves
+                if (cosA < 0.25) cornerPin = 0.12;
+                else if (cosA < 0.60) cornerPin = 0.48;
+            }
+            const ew = (i === 1 || i === n - 2) ? 0.55 : 1.0;
+            const ws = baseSide * decay * ew * cornerPin;
+            const wc = 1.0 - 2.0 * ws;
+            work[i].x = a.x * ws + b.x * wc + d.x * ws;
+            work[i].y = a.y * ws + b.y * wc + d.y * ws;
+        }
     }
 
     for (let i = 1; i < n - 1; i++) {
         if (typeof work[i].p === 'number' && typeof work[i - 1].p === 'number' && typeof work[i + 1].p === 'number') {
-            work[i].p = work[i].p * 0.50 + (work[i - 1].p + work[i + 1].p) * 0.25;
+            work[i].p = work[i].p * 0.44 + (work[i - 1].p + work[i + 1].p) * 0.28;
         }
     }
     return work;
@@ -4496,10 +4527,11 @@ const handleCanvasPointerMove = e => {
         const isHlStroke = currentInkStroke.mode === 'highlighter';
         const baseStartTs = (ls && typeof ls.startTs === 'number') ? ls.startTs : nowMove;
         const hlStepBase = Math.max(2.6, Math.min(7.2, (currentInkStroke.width || 14) * 0.24));
-        // Giữ mật độ điểm tự nhiên cao (0.65–1.15px) để đường cong Quadratic Bézier mượt ngay từ lúc viết, không cần sửa nét sau
+        const liveSmooth = (typeof penSmoothing === 'number') ? Math.max(0, Math.min(0.95, penSmoothing)) : 0.50;
+        // Optimal control-point spacing (1.8–2.8px) lets Midpoint Quadratic Bézier form silky continuous curves!
         const minStepW = isHlStroke
             ? (hlStepBase / Math.max(0.5, zoom))
-            : Math.min(1.15, Math.max(isPenPtr ? 0.65 : 0.80, 0.85 / Math.max(0.65, zoom)));
+            : Math.min(3.2, Math.max(isPenPtr ? 1.55 : 1.95, (1.6 + liveSmooth * 1.15) / Math.max(0.65, zoom)));
 
         for (let i = 0; i < evList.length; i++) {
             const ce = evList[i];
@@ -4516,15 +4548,18 @@ const handleCanvasPointerMove = e => {
             let outY = ptW.y;
             if (ls) {
                 const rawDist = Math.hypot(ptW.x - ls.lastRawX, ptW.y - ls.lastRawY);
-                if (rawDist < (isHlStroke ? 0.45 : 0.25) && i < evList.length - 1) continue;
+                if (rawDist < (isHlStroke ? 0.45 : 0.35) && i < evList.length - 1) continue;
                 const dtSample = Math.max(2, Math.min(40, ceTs - (ls.lastTs || baseStartTs)));
                 const instSpd = rawDist / dtSample;
-                ls.vel = (ls.vel || 0) * 0.60 + instSpd * 0.40;
-                const velRamp = Math.min(1, ls.vel / 0.75);
-                // Lọc rung tay siêu nhẹ theo thời gian thực (bám đầu bút ~78–96%), tuyệt đối không tạo góc nhọn hay trễ nét
+                ls.vel = (ls.vel || 0) * 0.65 + instSpd * 0.35;
+                const velRamp = Math.min(1, ls.vel / 0.85);
+                // Real-time Velocity-Aware Stabilizer (One-Euro style):
+                // Slow strokes -> strong tremor damping (alpha 0.28..0.44); fast strokes -> instant response (alpha up to 0.78)!
+                const minAlpha = isPenPtr ? Math.max(0.24, 0.46 - liveSmooth * 0.24) : Math.max(0.20, 0.38 - liveSmooth * 0.20);
+                const maxAlpha = isPenPtr ? 0.78 : 0.70;
                 const alpha = isHlStroke
-                    ? Math.max(0.40, Math.min(0.78, 0.44 + velRamp * 0.32))
-                    : (isPenPtr ? (0.78 + velRamp * 0.18) : (0.68 + velRamp * 0.24));
+                    ? Math.max(0.32, Math.min(0.70, 0.35 + velRamp * 0.32))
+                    : (minAlpha + (maxAlpha - minAlpha) * (velRamp * velRamp));
                 ls.filtX += (ptW.x - ls.filtX) * alpha;
                 ls.filtY += (ptW.y - ls.filtY) * alpha;
                 ls.lastRawX = ptW.x;
@@ -4544,7 +4579,7 @@ const handleCanvasPointerMove = e => {
                 pts.push({
                     x: outX,
                     y: outY,
-                    p: prevP * 0.45 + ceP * 0.55,
+                    p: prevP * 0.52 + ceP * 0.48,
                     t: relT
                 });
             }
@@ -4558,7 +4593,7 @@ const handleCanvasPointerMove = e => {
         const rawTipP = getRawPointerPressure(e, lastPrevP);
         const smoothTipP = lastPrevP * 0.72 + rawTipP * 0.28;
         if (ls) {
-            const tipFollow = isHlStroke ? 0.62 : (isPenPtr ? 0.90 : 0.82);
+            const tipFollow = isHlStroke ? 0.50 : (isPenPtr ? 0.52 : 0.42);
             currentInkStroke.liveTip = {
                 x: ls.filtX + (localW.x - ls.filtX) * tipFollow,
                 y: ls.filtY + (localW.y - ls.filtY) * tipFollow,

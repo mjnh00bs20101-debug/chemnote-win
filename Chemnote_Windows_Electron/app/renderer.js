@@ -681,12 +681,25 @@ function drawSmoothInkStroke(c, st, paperIsDark = false) {
             : ((typeof appLibrary !== 'undefined' && typeof appLibrary?.fountainContrast === 'number') ? appLibrary.fountainContrast : 1.0);
         const hasStrokeP = !!st.hasPressure;
 
-        // 1. Khử điểm trùng siêu sát (< 0.8px) — giữ nguyên 100% dáng chữ gốc
+        // 1. Tối ưu mật độ điểm điều khiển (~1.9px, giữ góc nhọn chữ) để đường cong Quadratic Bézier uốn mềm mại không bị răng cưa
+        const minCtrlStep = isLiveStroke ? 1.8 : 2.1;
         const ctrlPts = [{ ...pts[0] }];
         for (let i = 1; i < pts.length - 1; i++) {
             const prev = ctrlPts[ctrlPts.length - 1];
-            if (Math.hypot(pts[i].x - prev.x, pts[i].y - prev.y) >= 0.8) {
-                ctrlPts.push({ ...pts[i] });
+            const cur = pts[i];
+            const next = pts[i + 1];
+            const dPrev = Math.hypot(cur.x - prev.x, cur.y - prev.y);
+            let keepCorner = false;
+            if (dPrev >= 0.9) {
+                const v1x = cur.x - prev.x, v1y = cur.y - prev.y;
+                const v2x = next.x - cur.x, v2y = next.y - cur.y;
+                const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
+                if (l1 > 0.5 && l2 > 0.5 && ((v1x * v2x + v1y * v2y) / (l1 * l2)) < 0.35) {
+                    keepCorner = true;
+                }
+            }
+            if (dPrev >= minCtrlStep || keepCorner) {
+                ctrlPts.push({ ...cur });
             }
         }
         ctrlPts.push({ ...pts[pts.length - 1] });
