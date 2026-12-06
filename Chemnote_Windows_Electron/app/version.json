@@ -1,10 +1,11 @@
 {
-  "version": "15.17.1",
-  "versionCode": 40,
+  "version": "15.18.0",
+  "versionCode": 41,
   "releasedAt": "2026-12-07",
-  "title": "v15.17.1 — Nâng Cấp Lõi Viết Tay Siêu Mượt Chuẩn GoodNotes & Tự Động Ghép Vòng Chung Cạnh",
+  "title": "v15.18.0 — Bút Bi Làm Bút Chính, Phóng To Thanh Tools PC, Lõi Viết Mượt & Tự Ghép Vòng",
   "highlights": [
-    "Lõi viết tay thế hệ mới (One-Euro Velocity Stabilizer + làm mượt đường cong đa lượt giữ góc nhọn chữ): hết rung tay, nét cong tròn mềm mại tự nhiên, không bị gãy khúc răng cưa",
-    "Tự động ghép vòng chung cạnh khi chạm bên cạnh vòng sẵn có (chuẩn ChemDraw) & đồng bộ bản Web Protected + Windows (.EXE)"
+    "Đặt Bút bi (Ballpoint) làm bút chính mặc định (ổn định, đều nét, dễ viết chữ & phương trình hóa học nhất)",
+    "Phóng to toàn bộ thanh công cụ trên bản PC / Windows (thanh công cụ 60px, icon & nút bấm to rõ hơn ~30%, cực dễ bấm chuột)",
+    "Lõi viết tay siêu mượt chuẩn GoodNotes (chống rung tay + đường cong mềm mại giữ góc nhọn chữ) & Tự động ghép vòng chung cạnh khi chạm bên cạnh vòng sẵn có"
   ]
 }

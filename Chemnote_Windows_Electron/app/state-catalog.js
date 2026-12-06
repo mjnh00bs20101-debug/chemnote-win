@@ -6,14 +6,14 @@ let A4_WIDTH = 794, A4_HEIGHT = 1123;
 const PAGE_GAP = 0;
 let BOND_LENGTH = 44;
 let penColor = '#111827', strokeWidth = 2.8, activeStrokeSlot = 2;
-let activePenStyle = 'fountain';
+let activePenStyle = 'ballpoint';
 let penSmoothing = 0.50;
 let penOpacity = 1.0;
 const APP_CURRENT_VERSION = {
-    version: '15.17.1',
-    versionCode: 40,
+    version: '15.18.0',
+    versionCode: 41,
     releasedAt: '2026-12-07',
-    title: 'v15.17.1 — Nâng Cấp Lõi Viết Tay Siêu Mượt (Ổn Định Đường Cong Chuẩn GoodNotes) & Tự Ghép Vòng'
+    title: 'v15.18.0 — Bút Bi Làm Bút Chính Mặc Định, Phóng To Thanh Tools PC & Lõi Viết Mượt'
 };
 const DEFAULT_FAVORITE_COLORS = ['#111827', '#0ea5e9', '#fb7185', '#10b981', '#fbbf24'];
 const DEFAULT_HIGHLIGHTER_COLORS = ['#fef08a', '#86efac', '#f9a8d4', '#7dd3fc', '#fdba74'];
@@ -334,7 +334,7 @@ const APP_THEME_CATALOG = [
 const PEN_PILL_ITEMS_CATALOG = [
     { id: 'undo_redo', label: 'Hoàn tác / Làm lại' },
     { id: 'carbon', label: 'Vẽ Mạch Carbon (C–C)' },
-    { id: 'ballpoint', label: 'Bút Máy Notewise / Bút chính' },
+    { id: 'ballpoint', label: 'Bút bi (Bút chính)' },
     { id: 'highlighter', label: 'Dạ quang' },
     { id: 'eraser', label: 'Tẩy' },
     { id: 'lasso', label: 'Lasso khoanh vùng' },
@@ -394,7 +394,7 @@ const CUSTOM_PILL_TOOL_CATALOG = [
     { id: 'grp_Me', cat: 'Nhóm thế nhanh', title: 'Nhóm –Me', shortLabel: 'Me', svg: '' },
     { id: 'grp_Ph', cat: 'Nhóm thế nhanh', title: 'Nhóm –Ph', shortLabel: 'Ph', svg: '' },
 
-    { id: 'pen_ballpoint', cat: 'Bút & Thao tác', title: 'Bút máy (Chính)', shortLabel: '', svg: '<path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="1.8" fill="currentColor" stroke="none"/>' },
+    { id: 'pen_ballpoint', cat: 'Bút & Thao tác', title: 'Bút bi (Chính)', shortLabel: '', svg: '<path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="1.8" fill="currentColor" stroke="none"/>' },
     { id: 'pen_highlighter', cat: 'Bút & Thao tác', title: 'Dạ quang', shortLabel: '', svg: '<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>' },
     { id: 'pen_eraser', cat: 'Bút & Thao tác', title: 'Tẩy', shortLabel: '', svg: '<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/>' },
     { id: 'pen_lasso', cat: 'Bút & Thao tác', title: 'Lasso khoanh vùng', shortLabel: '', svg: '<path d="M12 3C7 3 3 6.5 3 11.5S6.5 20 12 20s9-3.5 9-8.5S17 3 12 3z" stroke-dasharray="2.5 2.5"/>' },
@@ -490,8 +490,8 @@ function syncActivePaperDimensions() {
 
 /* KHO DỮ LIỆU BIỂU TƯỢNG HÓA HỌC (CATALOGS) */
 const PEN_STYLE_CATALOG = [
+    { id: 'ballpoint', label: 'Bút bi (Chính)', title: 'Bút bi chính (Nét tròn đều, siêu mượt & ổn định nhất)', svg: '<path d="M4,18 C9,10 15,14 20,6" fill="none" stroke="currentColor" stroke-width="2.4"/>' },
     { id: 'fountain', label: 'Bút máy', title: 'Bút máy (Có nét thanh – đậm theo hướng & lực nhấn)', svg: '<path d="M4,18 C9,8 15,15 20,6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8,14 C11,10 13,12 16,10" fill="none" stroke="currentColor" stroke-width="3.6"/>' },
-    { id: 'ballpoint', label: 'Bút bi', title: 'Bút bi (Đều nét 100% · Không thanh đậm)', svg: '<path d="M4,18 C9,10 15,14 20,6" fill="none" stroke="currentColor" stroke-width="2.4"/>' },
     { id: 'brush', label: 'Bút lông', title: 'Bút lông đều nét (Không thanh đậm)', svg: '<path d="M4,17 Q10,6 15,13 T20,7" fill="none" stroke="currentColor" stroke-width="3.2"/><circle cx="6" cy="15" r="2.2" fill="currentColor" stroke="none"/>' },
     { id: 'dashed', label: 'Nét đứt', title: 'Bút nét đứt (Đều nét)', svg: '<path d="M4,18 C9,10 15,14 20,6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-dasharray="3.5 3"/>' }
 ];
@@ -1350,10 +1350,9 @@ function normalizeLoadedLibraryState() {
         penSmoothing = Math.max(penSmoothing, 0.50);
         appLibrary.smoothModeV15 = true;
     }
-    if (!appLibrary.notewiseFountainV15) {
-        activePenStyle = 'fountain';
-        appLibrary.fountainNibAngle = 90;
-        appLibrary.notewiseFountainV15 = true;
+    if (!appLibrary.ballpointPrimaryV1518) {
+        activePenStyle = 'ballpoint';
+        appLibrary.ballpointPrimaryV1518 = true;
     }
     const defHlCfg = { activeSlot: 2, widths: { 1: 8, 2: 14, 3: 24 }, opacity: 0.50, colors: [...DEFAULT_HIGHLIGHTER_COLORS], activeColorIdx: 0 };
     const hc = appLibrary.highlighterConfig && typeof appLibrary.highlighterConfig === 'object' ? appLibrary.highlighterConfig : {};
