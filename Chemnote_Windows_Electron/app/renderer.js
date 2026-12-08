@@ -224,55 +224,21 @@ function renderPaperTemplateDirect(c, cfg) {
     c.fillRect(0, 0, W, H);
 
     if (tpl === 'grid') {
-        const subStep = Math.max(10, Math.round(step * 0.5));
-        const cellsPerMajor = 4;
-        const majorStep = subStep * cellsPerMajor;
-        const minorOp = Math.min(0.42, op * (isDark ? 0.42 : 0.44));
-        const midOp = Math.min(0.58, op * (isDark ? 0.68 : 0.72));
-        const majorOp = Math.min(0.92, op * (isDark ? 1.75 : 1.65));
+        // Giấy Caro chuẩn GoodNotes / Muji: chỉ 1 lớp ô vuông đều nhau, nét mảnh sắc nét (không chia ô ly 4x4)
+        const cellStep = Math.max(12, Math.round(step));
+        const caroRgb = isDark ? '148,163,184' : '100,116,139';
+        const caroOp = Math.min(0.72, Math.max(0.22, op * (isDark ? 0.95 : 0.98)));
+        const crisp = (v) => Math.floor(v) + 0.5;
 
-        // 1. Ô bé (nét mảnh, nhạt bên trong ô lớn)
-        c.strokeStyle = 'rgba(' + rgb + ',' + minorOp.toFixed(3) + ')';
-        c.lineWidth = 0.55;
+        c.strokeStyle = 'rgba(' + caroRgb + ',' + caroOp.toFixed(3) + ')';
+        c.lineWidth = 0.85;
         c.beginPath();
-        for (let i = 1, x = subStep; x < W; i++, x += subStep) {
-            if (i % 2 === 0) continue;
-            const sx = snap(x);
+        for (let x = cellStep; x < W; x += cellStep) {
+            const sx = crisp(x);
             c.moveTo(sx, 0); c.lineTo(sx, H);
         }
-        for (let j = 1, y = subStep; j < H; j++, y += subStep) {
-            if (j % 2 === 0) continue;
-            const sy = snap(y);
-            c.moveTo(0, sy); c.lineTo(W, sy);
-        }
-        c.stroke();
-
-        // 2. Nét chia đôi trung gian (vừa phải, giúp căn chữ & công thức dễ hơn)
-        c.strokeStyle = 'rgba(' + rgb + ',' + midOp.toFixed(3) + ')';
-        c.lineWidth = 0.78;
-        c.beginPath();
-        for (let i = 2, x = subStep * 2; x < W; i += 2, x += subStep * 2) {
-            if (i % cellsPerMajor === 0) continue;
-            const sx = snap(x);
-            c.moveTo(sx, 0); c.lineTo(sx, H);
-        }
-        for (let j = 2, y = subStep * 2; j < H; j += 2, y += subStep * 2) {
-            if (j % cellsPerMajor === 0) continue;
-            const sy = snap(y);
-            c.moveTo(0, sy); c.lineTo(W, sy);
-        }
-        c.stroke();
-
-        // 3. Ô vuông lớn (nét đậm rõ nét mỗi 4x4 ô bé)
-        c.strokeStyle = 'rgba(' + majorRgb + ',' + majorOp.toFixed(3) + ')';
-        c.lineWidth = 1.38;
-        c.beginPath();
-        for (let x = majorStep; x < W; x += majorStep) {
-            const sx = snap(x);
-            c.moveTo(sx, 0); c.lineTo(sx, H);
-        }
-        for (let y = majorStep; y < H; y += majorStep) {
-            const sy = snap(y);
+        for (let y = cellStep; y < H; y += cellStep) {
+            const sy = crisp(y);
             c.moveTo(0, sy); c.lineTo(W, sy);
         }
         c.stroke();
@@ -383,7 +349,7 @@ function drawPaperBackground(c, pageOrTpl) {
         ? getPagePaperConfig(pageOrTpl)
         : { template: 'grid', width: A4_WIDTH, height: A4_HEIGHT, bgColor: '#fcfaf2', spacing: 28, lineOpacity: 0.34, isDark: false };
     const W = cfg.width, H = cfg.height;
-    const bgScale = Math.min(2, Math.max(1.5, getSharpDpr()));
+    const bgScale = Math.min(3, Math.max(2, getSharpDpr()));
     const cacheKey = `${cfg.template}|${W}|${H}|${cfg.bgColor}|${cfg.spacing}|${cfg.lineOpacity}|${cfg.isDark ? 1 : 0}|@${bgScale}`;
     let cached = paperBgCache.get(cacheKey);
     if (!cached && typeof document !== 'undefined' && typeof document.createElement === 'function') {
